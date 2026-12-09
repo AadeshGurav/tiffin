@@ -5,6 +5,7 @@ import '../../app/canteen_book.dart';
 import '../../app/providers.dart';
 import '../../data/access.dart';
 import '../../l10n/app_localizations.dart';
+import '../../l10n/messages.dart';
 import '../shared_widgets/nb_button.dart';
 import '../shared_widgets/nb_feedback.dart';
 import '../shared_widgets/notice_screen.dart';
@@ -44,7 +45,10 @@ class WaitingScreen extends ConsumerWidget {
     final startOver = NbButton.secondary(
       label: email != null ? text.onlineSignOutButton : text.waitingStartOver,
       icon: Icons.restart_alt,
-      onPressed: () => ref.read(accessServiceProvider).startOver(),
+      onPressed: () {
+        ref.read(setupErrorProvider.notifier).set(null);
+        ref.read(accessServiceProvider).startOver();
+      },
     );
 
     // Always offered: a phone waiting on the wrong canteen is otherwise stuck.
@@ -68,12 +72,12 @@ class WaitingScreen extends ConsumerWidget {
         icon: Icons.phonelink_erase,
         title: d.name,
         body: text.waitingRevoked,
+        error: ref.watch(setupErrorProvider),
         actions: [
           NbButton(
             label: text.waitingRequestAgain,
             icon: Icons.send,
-            onPressed: () => runGuarded(context,
-                () => ref.read(accessServiceProvider).requestApproval(d.name)),
+            onPressed: () => _requestAgain(context, ref, d),
           ),
           switchCanteen,
           startOver,
@@ -90,5 +94,22 @@ class WaitingScreen extends ConsumerWidget {
       ].join('\n\n'),
       actions: [switchCanteen, startOver],
     );
+  }
+
+  Future<void> _requestAgain(
+      BuildContext context, WidgetRef ref, Device d) async {
+    final text = AppText.of(context);
+    final keep = ref.read(setupErrorProvider.notifier)..set(null);
+    await runGuarded(context, () async {
+      try {
+        await ref.read(accessServiceProvider).requestApproval(
+              d.name,
+              onRejected: (e) => keep.set(text.describeError(e)),
+            );
+      } catch (e, st) {
+        keep.set(text.describeError(e, st));
+        rethrow;
+      }
+    });
   }
 }
