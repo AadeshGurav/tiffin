@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../core/error_report.dart';
 import '../theme/tokens.dart';
 import 'app_logo.dart';
+import 'nb_feedback.dart';
 import 'nb_surface.dart';
 
 /// A full screen that explains a state and, optionally, offers one way out.
@@ -12,12 +14,14 @@ class NoticeScreen extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.body,
+    this.error,
     this.actions = const [],
   });
 
   final IconData icon;
   final String title;
   final String body;
+  final ErrorNotice? error;
   final List<Widget> actions;
 
   @override
@@ -47,6 +51,18 @@ class NoticeScreen extends StatelessWidget {
                         Text(title, style: t.text.heading),
                         const SizedBox(height: NbSpace.xs),
                         Text(body, style: t.text.body),
+                        if (error != null) ...[
+                          const SizedBox(height: NbSpace.md),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(Icons.error_outline,
+                                  size: 20, color: t.color.reject),
+                              const SizedBox(width: NbSpace.sm),
+                              Expanded(child: ErrorNoticeView(error!)),
+                            ],
+                          ),
+                        ],
                         for (final a in actions) ...[
                           const SizedBox(height: NbSpace.md),
                           a,

@@ -1,10 +1,16 @@
+import 'dart:async';
+
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tiffin/app/app_gate.dart';
+import 'package:tiffin/app/canteen_book.dart';
 import 'package:tiffin/app/providers.dart';
 import 'package:tiffin/core/error_report.dart';
+import 'package:tiffin/core/errors.dart';
 import 'package:tiffin/core/role.dart';
 import 'package:tiffin/data/access.dart';
 import 'package:tiffin/l10n/app_localizations.dart';
@@ -128,4 +134,119 @@ void main() {
     await tester.pump();
     expect(find.text('Refused by the server'), findsOneWidget);
   });
+
+  // Regression: a removed device re-requesting approval used to drop server
+  // rejections when AppGate switched to PendingApproval and rolled back.
+  testWidgets(
+      'a late rejection when re-requesting from Removed shows on Removed',
+      (tester) async {
+    final access = _FakeAccessService(const Removed(device));
+    addTearDown(access.dispose);
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        firebaseAppProvider.overrideWith((_) async => _FakeFirebaseApp()),
+        activeCanteenProvider.overrideWithValue('GATE2345'),
+        accessServiceProvider.overrideWithValue(access),
+      ],
+      child: MaterialApp(
+        localizationsDelegates: AppText.localizationsDelegates,
+        supportedLocales: AppText.supportedLocales,
+        theme: buildTiffinTheme(TiffinThemeId.defaultTheme, Brightness.light),
+        home: const AppGate(),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final text = AppText.of(tester.element(find.byType(WaitingScreen)));
+    expect(find.text(text.waitingRequestAgain), findsOneWidget);
+
+    await tester.tap(find.text(text.waitingRequestAgain));
+    await tester.pump();
+    // Local batch moves AppGate into PendingApproval while server decides.
+    expect(find.text(text.waitingTitle), findsOneWidget);
+
+    // Server refuses after sync and Firestore rolls back to Removed.
+    access.rejectLate(FirebaseException(
+        plugin: 'cloud_firestore', code: 'permission-denied'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(text.waitingRequestAgain), findsOneWidget);
+    expect(find.text(text.errPermissionDenied), findsOneWidget);
+  });
+
+  testWidgets(
+      'a fast rejection when re-requesting from Removed shows on Removed',
+      (tester) async {
+    final access = _FakeAccessService(const Removed(device), failFast: true);
+    addTearDown(access.dispose);
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        firebaseAppProvider.overrideWith((_) async => _FakeFirebaseApp()),
+        activeCanteenProvider.overrideWithValue('GATE2345'),
+        accessServiceProvider.overrideWithValue(access),
+      ],
+      child: MaterialApp(
+        localizationsDelegates: AppText.localizationsDelegates,
+        supportedLocales: AppText.supportedLocales,
+        theme: buildTiffinTheme(TiffinThemeId.defaultTheme, Brightness.light),
+        home: const AppGate(),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final text = AppText.of(tester.element(find.byType(WaitingScreen)));
+    await tester.tap(find.text(text.waitingRequestAgain));
+    await tester.pumpAndSettle();
+
+    expect(find.text(text.waitingRequestAgain), findsOneWidget);
+    expect(find.text(text.errPermissionDenied), findsWidgets);
+  });
+}
+
+class _FakeFirebaseApp extends Fake implements FirebaseApp {}
+
+class _FakeAccessService extends Fake implements AccessService {
+  _FakeAccessService(this._initial, {this.failFast = false}) {
+    _controller.add(_initial);
+  }
+
+  final Access _initial;
+  final bool failFast;
+  final _controller = StreamController<Access>.broadcast();
+  void Function(Object error)? _pendingOnRejected;
+  Device get _device => (_initial as Removed).device;
+
+  @override
+  Stream<Access> watch() async* {
+    yield _initial;
+    yield* _controller.stream;
+  }
+
+  @override
+  Future<void> requestApproval(String name,
+      {void Function(Object error)? onRejected}) async {
+    _controller.add(PendingApproval(_device, delivered: false));
+    if (failFast) {
+      await Future<void>.delayed(Duration.zero);
+      _controller.add(Removed(_device));
+      throw const ForbiddenException(ErrorCode.permissionDenied);
+    }
+    _pendingOnRejected = onRejected;
+  }
+
+  void rejectLate(Object error) {
+    _pendingOnRejected?.call(error);
+    _pendingOnRejected = null;
+    _controller.add(Removed(_device));
+  }
+
+  Future<void> dispose() => _controller.close();
 }
