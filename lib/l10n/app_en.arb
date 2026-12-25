@@ -249,13 +249,13 @@
   "recipesScreenSave": "Save",
   "recipesScreenSaveSuccess": "Saved.",
   "menuChangeSchedule": "Change meals for this date",
-  "menuTimedMeals": "Scheduled meals",
+  "menuTimedMeals": "Meals served",
   "menuBreakfastLunch": "Breakfast and lunch",
   "menuLunchOnly": "Lunch only",
   "menuBreakfastOnly": "Breakfast only",
   "menuUsual": "Usual",
-  "menuMealMismatch": "This meal is outside the selected schedule.",
-  "menuSyncSchedule": "Saving requires internet. Sync scanners and kitchen devices before service. Existing entries and anytime meals stay as planned.",
+  "menuMealMismatch": "This entry won’t count toward plates or stock for the scheduled meal.",
+  "menuSyncSchedule": "Save online, then sync all phones before service. Menu entries and anytime meals stay unchanged.",
   "menuScheduleSaved": "Meals saved. Sync devices before service.",
   "menuScreenTitle": "Menu calendar",
   "mealWithGroup": "{group} · {meal}",
@@ -298,7 +298,7 @@
   "menuScreenNewCategoryTitle": "New category",
   "menuScreenNameLabel": "Name",
   "menuScreenCreateButton": "Create",
-  "menuScreenNothingPlanned": "Nothing planned for this day.",
+  "menuScreenNothingPlanned": "No menu entries yet. Add one to track plates and stock.",
   "menuScreenDayEntrySummary": "{mealType} · {category}  ·  ~{headcount, plural, =1{1 plate} other{{headcount} plates}}",
   "@menuScreenDayEntrySummary": {
     "description": "One menu entry in the day list; headcount is the planned number of plates.",
@@ -1008,7 +1008,7 @@
   },
   "mealBrunch": "Brunch",
   "@mealBrunch": {
-    "description": "Meal name (Saturday service)."
+    "description": "Meal name. Brunch is the usual Saturday meal."
   },
   "roleAdmin": "Admin",
   "@roleAdmin": {
@@ -1367,7 +1367,7 @@
   "errPurchaseItemNotFound": "That shopping item no longer exists.",
   "errExpenseAmountNegative": "The amount can't be negative.",
   "errSettingsNegative": "These values can't be negative.",
-  "errMealScheduleLocked": "You can only change meals for future dates. Today and past dates are locked.",
+  "errMealScheduleLocked": "Choose a future date to change meals.",
   "errSettingsBadTimezone": "{name} isn't a time zone. Pick one from the list.",
   "@errSettingsBadTimezone": {
     "description": "On an error message. name = a person's or item's name.",

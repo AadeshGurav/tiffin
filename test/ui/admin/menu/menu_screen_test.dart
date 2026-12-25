@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
 import 'package:tiffin/app/providers.dart';
 import 'package:tiffin/core/role.dart';
 import 'package:tiffin/core/time/meal_window.dart';
@@ -58,7 +59,8 @@ void main() {
     expect(find.text(text.errMealScheduleLocked), findsOneWidget);
     expect(find.byTooltip(text.menuChangeSchedule), findsNothing);
     await tap(find.byTooltip(text.tooltipNextMonth));
-    await tap(find.text('${date.day}'));
+    final dateLabel = DateFormat.yMMMMEEEEd().format(date);
+    await tap(find.bySemanticsLabel(RegExp(RegExp.escape(dateLabel))));
     final edit = find.byTooltip(text.menuChangeSchedule);
     await tap(edit);
     await tap(find.text(text.menuLunchOnly));
@@ -100,5 +102,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(text.menuBreakfastOnly), findsOneWidget);
     expect(find.text(text.menuMealMismatch), findsOneWidget);
+
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 }

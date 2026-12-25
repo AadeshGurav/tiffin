@@ -102,7 +102,13 @@ class _Calendar extends ConsumerWidget {
                 tooltip: AppText.of(context).tooltipPreviousMonth,
                 onPressed: () => moveMonth(-1),
               ),
-              Text(DateFormat('MMMM y').format(month), style: t.text.label),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(DateFormat.yMMMM().format(month),
+                      style: t.text.label),
+                ),
+              ),
               IconButton(
                 icon: const Icon(Icons.chevron_right),
                 tooltip: AppText.of(context).tooltipNextMonth,
@@ -193,8 +199,15 @@ class _Calendar extends ConsumerWidget {
       context: context,
       builder: (_) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: Text(
-              '${text.menuTimedMeals} · ${DateFormat.yMMMd().format(day)}'),
+          insetPadding: const EdgeInsets.all(NbSpace.md),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(text.menuTimedMeals, style: context.tokens.text.heading),
+              Text(DateFormat.yMMMEd().format(day),
+                  style: context.tokens.text.body),
+            ],
+          ),
           scrollable: true,
           content: RadioGroup<MealSchedule>(
             groupValue: choice,
@@ -589,56 +602,61 @@ class _MonthGrid extends StatelessWidget {
       height: 56,
       child: Padding(
         padding: const EdgeInsets.all(2),
-        child: GestureDetector(
-          onTap: () => onSelect(date),
-          child: Container(
-            decoration: BoxDecoration(
-              color: isSelected ? t.color.ink : t.color.surface,
-              border: Border.all(
-                color: isToday ? t.color.accent : t.color.ink,
-                width: isSelected || isToday
-                    ? t.shape.borderBold
-                    : t.shape.borderHair,
+        child: Semantics(
+          button: true,
+          selected: isSelected,
+          child: InkWell(
+            onTap: () => onSelect(date),
+            child: Container(
+              decoration: BoxDecoration(
+                color: isSelected ? t.color.ink : t.color.surface,
+                border: Border.all(
+                  color: isToday ? t.color.accent : t.color.ink,
+                  width: isSelected || isToday
+                      ? t.shape.borderBold
+                      : t.shape.borderHair,
+                ),
+                boxShadow: isSelected ? t.shape.shadowRestrained : null,
               ),
-              boxShadow: isSelected ? t.shape.shadowRestrained : null,
-            ),
-            padding: const EdgeInsets.all(3),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('$day',
-                    style: t.text.label.copyWith(
-                        color: isSelected ? t.color.surface : t.color.ink)),
-                const Spacer(),
-                if (count > 0)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              for (final meal in markers)
-                                Container(
-                                  width: 6,
-                                  height: 6,
-                                  margin: const EdgeInsets.only(right: 2),
-                                  color: _mealColor(t.color, meal),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      Text('$count',
+              padding: const EdgeInsets.all(3),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: FittedBox(
+                      alignment: Alignment.topLeft,
+                      fit: BoxFit.scaleDown,
+                      child: Text('$day',
+                          semanticsLabel: DateFormat.yMMMMEEEEd().format(date),
                           style: t.text.label.copyWith(
-                              fontSize: 10,
                               color:
                                   isSelected ? t.color.surface : t.color.ink)),
-                    ],
+                    ),
                   ),
-              ],
+                  if (count > 0)
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final meal in markers)
+                            Container(
+                              width: 6,
+                              height: 6,
+                              margin: const EdgeInsets.only(right: 2),
+                              color: _mealColor(t.color, meal),
+                            ),
+                          Text('$count',
+                              style: t.text.label.copyWith(
+                                  fontSize: 10,
+                                  color: isSelected
+                                      ? t.color.surface
+                                      : t.color.ink)),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
