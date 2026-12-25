@@ -151,6 +151,7 @@ extension AppTextMessages on AppText {
       ErrorCode.settingsBadTime => errSettingsBadTime(meal('meal')),
       ErrorCode.settingsWindowOrder =>
         errSettingsWindowOrder(meal('meal'), s('start'), s('end')),
+      ErrorCode.mealScheduleLocked => errMealScheduleLocked,
       ErrorCode.settingsBlank => errSettingsBlank,
       ErrorCode.mealNameBlank => errMealNameBlank,
       ErrorCode.mealNameTaken => errMealNameTaken(s('name')),

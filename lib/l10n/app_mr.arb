@@ -607,6 +607,7 @@
   "errPurchaseItemNotFound": "ती खरेदी वस्तू आता अस्तित्वात नाही.",
   "errExpenseAmountNegative": "रक्कम ऋण असू शकत नाही.",
   "errSettingsNegative": "ही मूल्ये ऋण असू शकत नाहीत.",
+  "errMealScheduleLocked": "फक्त पुढील तारखांचे जेवण बदलता येते. आजच्या आणि मागील तारखांच्या जेवणात बदल करता येत नाही.",
   "errSettingsBadTimezone": "{name} हे वेळ क्षेत्र नाही. यादीतून निवडा.",
   "errSettingsBadTime": "{meal} ची वेळ 24-तास HH:MM स्वरूपात हवी.",
   "errSettingsWindowOrder": "{meal} संपण्यापूर्वी सुरू व्हायला हवे ({start} – {end}).",

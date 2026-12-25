@@ -8,6 +8,7 @@ import '../core/logging.dart';
 import '../core/meal_type.dart';
 import '../core/role.dart';
 import '../core/sentinels.dart';
+import '../core/time/meal_window.dart';
 import '../domain/inventory.dart';
 import '../domain/ledger.dart';
 import '../domain/member.dart';
@@ -169,6 +170,15 @@ class Backend {
   Future<List<String>> timezones() async => settings.availableTimezones();
   Future<SettingsSnapshot> updateSettings(SettingsPatch patch) =>
       settings.update(patch);
+
+  Future<void> setMealSchedule(DateTime date, MealSchedule schedule) async {
+    _requireSession();
+    if (!_role.isAdmin) {
+      throw const ForbiddenException(ErrorCode.permissionDenied);
+    }
+    await settings.setMealSchedule(date, schedule);
+  }
+
   Future<bool> onlineAccountsEnabled() => settings.onlineAccountsEnabled();
   Future<void> setOnlineAccountsEnabled(bool on) =>
       settings.setOnlineAccountsEnabled(on);

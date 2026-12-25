@@ -1358,6 +1358,7 @@
   "errPurchaseItemNotFound": "That shopping item no longer exists.",
   "errExpenseAmountNegative": "The amount can't be negative.",
   "errSettingsNegative": "These values can't be negative.",
+  "errMealScheduleLocked": "You can only change meals for future dates. Today and past dates are locked.",
   "errSettingsBadTimezone": "{name} isn't a time zone. Pick one from the list.",
   "@errSettingsBadTimezone": {
     "description": "On an error message. name = a person's or item's name.",

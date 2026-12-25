@@ -5,6 +5,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../../core/errors.dart';
 import '../../core/logging.dart';
+import '../../core/time/meal_window.dart';
 import '../../data/store.dart';
 import '../../domain/settings.dart';
 
@@ -70,6 +71,39 @@ class SettingsService {
   }
 
   Future<String> readAppName() async => (await read()).appName;
+
+  /// A queued edit could reach scanners after service starts. Confirm online
+  /// and check the current canteen date again on every transaction attempt.
+  Future<void> setMealSchedule(DateTime date, MealSchedule schedule) async {
+    if (!_store.online) {
+      throw const ValidationException(ErrorCode.needsInternet);
+    }
+    final day = ymd(date);
+    final reset = schedule == MealSchedule.usualFor(date);
+    final saved = await _store.db.runTransaction((tx) async {
+      final stored = (await tx.get(_ref)).data();
+      final zone =
+          stored?['localTimezone'] as String? ?? defaults.localTimezone;
+      if (day.compareTo(ymd(toLocal(DateTime.now(), zone))) <= 0) return false;
+      if (stored == null) {
+        if (!reset) {
+          tx.set(_ref, {
+            'mealScheduleOverrides': {day: schedule.name}
+          });
+        }
+      } else {
+        tx.update(_ref, {
+          'mealScheduleOverrides.$day':
+              reset ? FieldValue.delete() : schedule.name,
+        });
+      }
+      return true;
+    });
+    if (!saved) {
+      throw const ValidationException(ErrorCode.mealScheduleLocked);
+    }
+    _log.info('meal_schedule day=$day schedule=${schedule.name}');
+  }
 
   /// Every IANA zone the bundled tz database knows — backs the Settings
   /// timezone dropdown so a value it accepts is the only value pickable.
