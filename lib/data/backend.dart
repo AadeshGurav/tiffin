@@ -167,6 +167,7 @@ class Backend {
   }
 
   Future<SettingsSnapshot> getSettings() => settings.read();
+  Stream<SettingsSnapshot> watchSettings() => settings.watch();
   Future<List<String>> timezones() async => settings.availableTimezones();
   Future<SettingsSnapshot> updateSettings(SettingsPatch patch) =>
       settings.update(patch);

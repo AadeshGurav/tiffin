@@ -42,11 +42,15 @@ class SettingsService {
 
   DocumentRef get _ref => _store.doc(Col.meta, 'settings');
 
-  Future<SettingsSnapshot> read() async {
-    final stored = await _store.cachedDoc(_ref) ?? await _freshOrNull();
-    if (stored == null) return defaults;
-    return SettingsSnapshot.fromJson({...defaults.toJson(), ...stored});
-  }
+  SettingsSnapshot _decode(Json? stored) => stored == null
+      ? defaults
+      : SettingsSnapshot.fromJson({...defaults.toJson(), ...stored});
+
+  Future<SettingsSnapshot> read() async =>
+      _decode(await _store.cachedDoc(_ref) ?? await _freshOrNull());
+
+  Stream<SettingsSnapshot> watch() =>
+      _ref.snapshots().map((snapshot) => _decode(snapshot.data()));
 
   Future<Json?> _freshOrNull() async {
     try {

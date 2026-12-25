@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tiffin/app/providers.dart';
+import 'package:tiffin/core/role.dart';
 import 'package:tiffin/core/time/meal_window.dart';
 import 'package:tiffin/domain/menu.dart';
 import 'package:tiffin/l10n/app_localizations.dart';
@@ -20,7 +21,7 @@ void main() {
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(320, 568));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    final (:backend, db: _) = await fakeBackend();
+    final (:backend, :db) = await fakeBackend();
     await signInAdmin(backend);
     final today =
         toLocal(DateTime.now(), (await backend.getSettings()).localTimezone);
@@ -91,5 +92,13 @@ void main() {
     expect((await backend.getSettings()).mealScheduleOverrides, isEmpty);
     expect(find.text(text.menuMealMismatch), findsNothing);
     expect(find.text('Poha'), findsOneWidget);
+
+    // A change from another admin must reach this open calendar too.
+    final other = (await fakeBackend(db: db)).backend
+      ..adoptOnline('second@example.test', Role.admin);
+    await other.setMealSchedule(date, MealSchedule.breakfastOnly);
+    await tester.pumpAndSettle();
+    expect(find.text(text.menuBreakfastOnly), findsOneWidget);
+    expect(find.text(text.menuMealMismatch), findsOneWidget);
   });
 }

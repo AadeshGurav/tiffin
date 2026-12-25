@@ -18,8 +18,8 @@ import 'menu_categories_screen.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../l10n/labels.dart';
 
-final _settingsProvider = FutureProvider.autoDispose<SettingsSnapshot>(
-    (ref) => ref.watch(backendProvider).getSettings());
+final _settingsProvider = StreamProvider.autoDispose<SettingsSnapshot>(
+    (ref) => ref.watch(backendProvider).watchSettings());
 
 DateTime _today(SettingsSnapshot settings) =>
     _dateOnly(toLocal(DateTime.now(), settings.localTimezone));
@@ -227,10 +227,11 @@ class _Calendar extends ConsumerWidget {
       ),
     );
     if (selected == null || !context.mounted) return;
-    await runGuarded(context, () async {
-      await ref.read(backendProvider).setMealSchedule(day, selected);
-      if (context.mounted) ref.invalidate(_settingsProvider);
-    }, successMessage: text.menuScheduleSaved);
+    await runGuarded(
+      context,
+      () => ref.read(backendProvider).setMealSchedule(day, selected),
+      successMessage: text.menuScheduleSaved,
+    );
   }
 
   Future<void> _addEntry(
