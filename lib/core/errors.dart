@@ -24,6 +24,8 @@ enum ErrorCode {
   noSuchAccount,
   userNotFound,
   onlineAccountsDisabled,
+  cannotRemoveLastSignInMethod,
+  linkWrongAccount,
 
   // devices & firebase
   deviceNotApproved,

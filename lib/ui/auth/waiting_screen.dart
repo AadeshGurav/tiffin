@@ -9,6 +9,7 @@ import '../../l10n/messages.dart';
 import '../shared_widgets/nb_button.dart';
 import '../shared_widgets/nb_feedback.dart';
 import '../shared_widgets/notice_screen.dart';
+import 'sign_in_methods_sheet.dart';
 
 /// This phone asked to join and is waiting for the admin — or was removed,
 /// or is signed in with an online account that has been turned off. The
@@ -23,10 +24,12 @@ class WaitingScreen extends ConsumerWidget {
         pending = false;
 
   const WaitingScreen.onlineRefused(
-      {super.key, required String this.email, this.pending = false})
+      {super.key,
+      required String this.email,
+      this.pending = false,
+      this.delivered = true})
       : device = null,
-        removed = false,
-        delivered = true;
+        removed = false;
 
   final Device? device;
   final bool removed;
@@ -62,8 +65,19 @@ class WaitingScreen extends ConsumerWidget {
       return NoticeScreen(
         icon: pending ? Icons.hourglass_top : Icons.no_accounts_outlined,
         title: email!,
-        body: pending ? text.onlinePendingBody : text.onlineInactive,
-        actions: [switchCanteen, startOver],
+        body: [
+          if (pending && !delivered) text.waitingNotSent,
+          pending ? text.onlinePendingBody : text.onlineInactive,
+        ].join('\n\n'),
+        actions: [
+          NbButton.secondary(
+            label: text.settingsScreenAddMethodTitle,
+            icon: Icons.link,
+            onPressed: () => showSignInMethodsSheet(context),
+          ),
+          switchCanteen,
+          startOver,
+        ],
       );
     }
     final d = device!;

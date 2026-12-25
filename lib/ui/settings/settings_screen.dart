@@ -5,10 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/canteen_book.dart';
 import '../../app/providers.dart';
 import '../../app/session_memory.dart';
-import '../../data/canteens.dart';
 import '../../l10n/messages.dart';
 import '../../services/system/backup_service.dart';
 import '../admin/system/backup_screen.dart';
+import '../auth/sign_in_methods_sheet.dart';
 import 'devices_screen.dart';
 import 'online_accounts_screen.dart';
 import 'share_log.dart';
@@ -126,7 +126,7 @@ class SettingsScreen extends ConsumerWidget {
                 icon: Icons.link,
                 title: text.settingsScreenAddMethodTitle,
                 subtitle: text.settingsScreenAddMethodSubtitle,
-                onTap: () => _addMethod(context, ref),
+                onTap: () => showSignInMethodsSheet(context),
               ),
             NbListRow(
               icon: Icons.bug_report_outlined,
@@ -188,34 +188,6 @@ class SettingsScreen extends ConsumerWidget {
   bool _isOnlineIdentity(WidgetRef ref) {
     final user = ref.watch(identityChangesProvider).asData?.value;
     return user != null && !user.isAnonymous;
-  }
-
-  Future<void> _addMethod(BuildContext context, WidgetRef ref) async {
-    final text = AppText.of(context);
-    final which = await showModalBottomSheet<SignInProvider>(
-      context: context,
-      builder: (_) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(
-            minTileHeight: 56,
-            leading: const Icon(Icons.g_mobiledata),
-            title: Text(text.addMethodGoogle),
-            onTap: () => Navigator.pop(context, SignInProvider.google),
-          ),
-          ListTile(
-            minTileHeight: 56,
-            leading: const Icon(Icons.window),
-            title: Text(text.addMethodMicrosoft),
-            onTap: () => Navigator.pop(context, SignInProvider.microsoft),
-          ),
-        ]),
-      ),
-    );
-    if (which == null || !context.mounted) return;
-    await runGuarded(context, () async {
-      await ref.read(canteenServiceProvider).addSignInMethod(which);
-      if (context.mounted) showNbSnack(context, text.addMethodDone);
-    });
   }
 
   /// Nothing is lost by leaving a canteen's screen: the phone keeps its

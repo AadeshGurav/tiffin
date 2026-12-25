@@ -5,10 +5,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../core/errors.dart';
 import '../core/logging.dart';
+import 'online_auth.dart';
 import 'store.dart';
 
-/// The ways a person can prove who they are, besides email and password.
-enum SignInProvider { google, apple, microsoft }
+export 'online_auth.dart';
 
 /// Creating and finding canteens — the operations that happen before a phone
 /// has an active canteen, so they cannot go through [Store] (ADR 0006).
@@ -60,74 +60,82 @@ class CanteenService {
   /// returning people. A known address signs in with the same password (a
   /// wrong one still fails there), so nobody has to say which they are.
   Future<void> signInWithEmail(String email, String password) async {
+    await signInOrCreateWithEmail(_auth, email, password);
+  }
+
+  /// Signs in strictly against an existing email/password account (used when
+  /// verifying ownership of an existing account to link another method).
+  Future<void> signInWithExistingEmail(String email, String password) async {
     final address = email.trim();
-    try {
-      await _auth.createUserWithEmailAndPassword(
-          email: address, password: password);
-    } on FirebaseAuthException catch (e) {
-      if (e.code != 'email-already-in-use') rethrow;
-      await _auth.signInWithEmailAndPassword(
-          email: address, password: password);
+    if (address.isEmpty) {
+      throw FirebaseAuthException(code: 'invalid-email');
     }
-    _log.info('online_sign_in provider=password');
+    await _auth.signInWithEmailAndPassword(email: address, password: password);
+    _log.info('online_sign_in provider=password existing=true');
   }
 
   /// Signs in with a provider. A phone's anonymous identity is *upgraded* in
   /// place (`linkWithProvider`), so its uid — and any canteen join it already
   /// made — carries over. A cancelled sheet is not an error.
-  Future<void> signInWith(SignInProvider which) async {
-    final provider = _providerFor(which);
-    final current = _auth.currentUser;
-    try {
-      if (current != null && current.isAnonymous) {
-        await current.linkWithProvider(provider);
-      } else {
-        await _auth.signInWithProvider(provider);
-      }
-      _log.info('online_sign_in provider=${which.name}');
-    } on FirebaseAuthException catch (e) {
-      if (_wasCancelled(e.code)) return;
-      // Google/Microsoft with an address that already has a password account.
-      if (e.code == 'email-already-in-use') {
-        throw FirebaseAuthException(
-            code: 'account-exists-with-different-credential');
-      }
-      // This provider account already exists (maybe from another phone):
-      // sign in as it, rather than failing.
-      if (e.code == 'credential-already-in-use') {
-        await _auth.signInWithProvider(provider);
-        return;
-      }
-      rethrow;
-    }
-  }
+  Future<void> signInWith(SignInProvider which) =>
+      signInWithOAuthProvider(_auth, which);
 
-  /// Adds another way to sign in to the current account, so the same person
-  /// can use Google on one phone and email on another.
+  /// Completes a deferred link after the person signs in with their existing
+  /// method following [PendingCredentialLinkException].
+  Future<void> completePendingLink(PendingCredentialLinkException pending) =>
+      completePendingCredentialLink(_auth, pending);
+
+  /// Adds another OAuth provider to the current account, so the same person
+  /// can use Google on one phone and Microsoft/Apple/email on another.
   Future<void> addSignInMethod(SignInProvider which) async {
     final user = _auth.currentUser;
-    if (user == null) throw const ValidationException(ErrorCode.signInRequired);
+    if (user == null || user.isAnonymous) {
+      throw const ValidationException(ErrorCode.signInRequired);
+    }
     try {
-      await user.linkWithProvider(_providerFor(which));
+      await user.linkWithProvider(oauthProviderFor(which));
+      await user.reload();
+      await user.getIdToken(true);
+      _log.info('linked_method provider=${which.name}');
     } on FirebaseAuthException catch (e) {
-      if (!_wasCancelled(e.code)) rethrow;
+      if (!wasAuthCancelled(e.code)) rethrow;
     }
   }
 
-  AuthProvider _providerFor(SignInProvider which) => switch (which) {
-        SignInProvider.google => GoogleAuthProvider(),
-        SignInProvider.apple => AppleAuthProvider()..addScope('email'),
-        SignInProvider.microsoft => OAuthProvider('microsoft.com')
-          ..setCustomParameters({'prompt': 'select_account'}),
-      };
+  /// Adds email + password sign-in to the current online account.
+  Future<void> addEmailSignInMethod(String email, String password) async {
+    final user = _auth.currentUser;
+    if (user == null || user.isAnonymous) {
+      throw const ValidationException(ErrorCode.signInRequired);
+    }
+    final address = email.trim();
+    if (address.isEmpty) {
+      throw FirebaseAuthException(code: 'invalid-email');
+    }
+    if (password.length < 6) {
+      throw const ValidationException(ErrorCode.passwordTooShort, {'min': 6});
+    }
+    await user.linkWithCredential(
+        EmailAuthProvider.credential(email: address, password: password));
+    await user.reload();
+    await user.getIdToken(true);
+    _log.info('linked_method provider=password');
+  }
 
-  static bool _wasCancelled(String code) => const {
-        'web-context-canceled',
-        'web-context-cancelled',
-        'user-cancelled',
-        'canceled',
-        'popup-closed-by-user',
-      }.contains(code);
+  /// Removes a linked sign-in method as long as at least one remains.
+  Future<void> unlinkSignInMethod(String providerId) async {
+    final user = _auth.currentUser;
+    if (user == null || user.isAnonymous) {
+      throw const ValidationException(ErrorCode.signInRequired);
+    }
+    if (user.providerData.length <= 1) {
+      throw const ValidationException(ErrorCode.cannotRemoveLastSignInMethod);
+    }
+    await user.unlink(providerId);
+    await user.reload();
+    await user.getIdToken(true);
+    _log.info('unlinked_method provider=$providerId');
+  }
 
   /// Creates a canteen owned by the signed-in person, who becomes its admin.
   /// A transaction on purpose: it needs the network anyway, and two people
@@ -148,7 +156,7 @@ class CanteenService {
           tx
             ..set(root, {'name': clean, 'ownerUid': user.uid, 'createdAt': now})
             ..set(root.collection(Col.onlineUsers).doc(user.uid), {
-              'email': user.email ?? '',
+              'email': userEmailLabel(user),
               'role': 'admin',
               'status': 'active',
               'createdAt': now,

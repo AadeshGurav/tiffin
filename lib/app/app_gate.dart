@@ -57,8 +57,9 @@ class AppGate extends ConsumerWidget {
       PendingApproval(:final device, :final delivered) =>
         WaitingScreen(device: device, delivered: delivered),
       Removed(:final device) => WaitingScreen(device: device, removed: true),
-      OnlineRefused(:final email, :final pending) =>
-        WaitingScreen.onlineRefused(email: email, pending: pending),
+      OnlineRefused(:final email, :final pending, :final delivered) =>
+        WaitingScreen.onlineRefused(
+            email: email, pending: pending, delivered: delivered),
       ApprovedDevice() ||
       OnlineAccess() =>
         const WriteRejectionNotices(child: _SignedInGate()),
