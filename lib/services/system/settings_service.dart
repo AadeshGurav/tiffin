@@ -13,7 +13,11 @@ import '../../domain/settings.dart';
 /// document — a canteen that has never saved settings — reads as the defaults,
 /// so there is no seeding step to forget.
 class SettingsService {
-  SettingsService(this._store);
+  SettingsService(this._store, {Future<DateTime?> Function()? serverTime})
+      : _serverTime = serverTime;
+
+  /// A time the server vouches for, so a slow phone clock can't reopen a day.
+  final Future<DateTime?> Function()? _serverTime;
 
   final Store _store;
   final _log = log('settings');
@@ -82,13 +86,17 @@ class SettingsService {
     if (!_store.online) {
       throw const ValidationException(ErrorCode.needsInternet);
     }
+    final server = await _serverTime?.call();
     final day = ymd(date);
     final reset = schedule == MealSchedule.usualFor(date);
     final saved = await _store.db.runTransaction((tx) async {
       final stored = (await tx.get(_ref)).data();
       final zone =
           stored?['localTimezone'] as String? ?? defaults.localTimezone;
-      if (day.compareTo(ymd(toLocal(DateTime.now(), zone))) <= 0) return false;
+      final phone = DateTime.now();
+      // The later of the two: a wrong clock can only lock more, never less.
+      final now = server != null && server.isAfter(phone) ? server : phone;
+      if (day.compareTo(ymd(toLocal(now, zone))) <= 0) return false;
       if (stored == null) {
         if (!reset) {
           tx.set(_ref, {

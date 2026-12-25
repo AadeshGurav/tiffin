@@ -53,12 +53,14 @@ class Backend {
   /// applies and there is no offline sign-in. [scratch] is where a legacy
   /// backup's SQLite file is unpacked.
   Backend(this.store, this._prefs,
-      {required this.deviceRole, required Directory scratch})
+      {required this.deviceRole,
+      required Directory scratch,
+      Future<DateTime?> Function()? serverTime})
       : qr = QrService(),
         billing = BillingService() {
     backups = BackupService(store,
         appVersion: AppConfig.appVersion, workingDirectory: scratch);
-    settings = SettingsService(store);
+    settings = SettingsService(store, serverTime: serverTime);
     auth = AuthService(store, _prefs, sessionTtl: const Duration(hours: 12));
     expenses = ExpenseService(store);
     notifications = NotificationService(store, settings);

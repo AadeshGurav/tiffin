@@ -80,6 +80,16 @@ void main() {
     expect((await admin.getSettings()).mealScheduleOverrides, isEmpty);
   });
 
+  test('a phone with a slow clock cannot reopen a day the server has reached',
+      () async {
+    final slow = (await fakeBackend(
+            serverTime: () async => saturday.add(const Duration(days: 1))))
+        .backend
+      ..adoptOnline('admin@example.test', Role.admin);
+    await expectLater(slow.setMealSchedule(saturday, MealSchedule.lunchOnly),
+        code(ErrorCode.mealScheduleLocked));
+  });
+
   test('offline edits are refused instead of queued past the cutoff', () async {
     admin.store.online = false;
     await expectLater(admin.setMealSchedule(saturday, MealSchedule.lunchOnly),
