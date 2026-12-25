@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
 import '../../../core/print_layout.dart';
+import '../../../core/list_search.dart';
+import '../menu/category_color_picker.dart';
 import '../../../domain/member.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../shared_widgets/motion.dart';
@@ -15,6 +17,16 @@ import '../../theme/tokens.dart';
 import 'qr_print_preview_screen.dart';
 import 'qr_print_settings_form.dart';
 import 'qr_print_settings_provider.dart';
+
+List<String?> memberSearchFields(Member m, AppText text) => [
+      m.name,
+      m.qrCodeId,
+      m.category,
+      m.className,
+      m.rollNumber,
+      m.staffId,
+      memberTypeLabel(m.type, text),
+    ];
 
 /// What the print screen needs, fetched together so one spinner covers it.
 typedef _PrintData = ({
@@ -57,13 +69,11 @@ class _QrPrintScreenState extends ConsumerState<QrPrintScreen>
   }
 
   List<Member> _shown(List<Member> all) {
-    final q = _search.trim().toLowerCase();
+    final text = AppText.of(context);
     return [
       for (final m in all)
         if ((_category == null || m.category == _category) &&
-            (q.isEmpty ||
-                [m.name, m.className, m.rollNumber, m.staffId]
-                    .any((f) => f?.toLowerCase().contains(q) ?? false)))
+            matchesQuery(_search, memberSearchFields(m, text)))
           m,
     ];
   }
@@ -81,10 +91,13 @@ class _QrPrintScreenState extends ConsumerState<QrPrintScreen>
       _tabs.animateTo(1);
       return;
     }
+    final colors = ref.read(qrTypeColorsProvider);
     final cards = [
       for (final m in data.members)
         if (_selected.contains(m.id))
           qrCardFor(m,
+              text: text,
+              typeColors: colors,
               canteenName: data.canteenName,
               categoryColors: data.categoryColors),
     ];
@@ -126,6 +139,8 @@ class _QrPrintScreenState extends ConsumerState<QrPrintScreen>
   Widget _membersTab(_PrintData d) {
     final t = context.tokens;
     final shown = _shown(d.members);
+    final colors = ref.watch(qrTypeColorsProvider);
+    final text = AppText.of(context);
     final categories = {for (final m in d.members) m.category}.toList()..sort();
     // Lazily built: a canteen can have hundreds of members, and the filters
     // sit in the first item so they scroll away with the list.
@@ -145,9 +160,13 @@ class _QrPrintScreenState extends ConsumerState<QrPrintScreen>
           // The category name is the cue; the dot only echoes its card colour.
           subtitle: Row(children: [
             Icon(Icons.circle,
-                size: 12, color: cardColorFor(d.categoryColors[m.category])),
+                size: 12,
+                color: colors[m.type]?.color ??
+                    cardColorFor(d.categoryColors[m.category])),
             const SizedBox(width: NbSpace.xs),
-            Flexible(child: Text(m.category, style: t.text.label)),
+            Flexible(
+                child: Text('${memberTypeLabel(m.type, text)} · ${m.category}',
+                    style: t.text.label)),
           ]),
         );
       },
@@ -161,7 +180,7 @@ class _QrPrintScreenState extends ConsumerState<QrPrintScreen>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         NbTextField(
-          label: text.qrPrintSearchLabel,
+          label: text.membersScreenSearchLabel,
           onChanged: (v) => setState(() => _search = v),
         ),
         const SizedBox(height: NbSpace.md),
@@ -206,6 +225,8 @@ class _QrPrintScreenState extends ConsumerState<QrPrintScreen>
 
   Widget _layoutTab() {
     final settings = ref.watch(qrPrintSettingsProvider);
+    final colors = ref.watch(qrTypeColorsProvider);
+    final text = AppText.of(context);
     return ListView(
       padding: const EdgeInsets.all(NbSpace.md),
       children: [
@@ -214,6 +235,17 @@ class _QrPrintScreenState extends ConsumerState<QrPrintScreen>
           cardCount: _selected.length,
           onChanged: ref.read(qrPrintSettingsProvider.notifier).save,
         ),
+        const SizedBox(height: NbSpace.md),
+        Text(text.qrPrintColorHint),
+        for (final type in ['student', 'staff']) ...[
+          const SizedBox(height: NbSpace.md),
+          CategoryColorPicker(
+            label: memberTypeLabel(type, text),
+            selected: colors[type],
+            onChanged: (color) =>
+                ref.read(qrTypeColorsProvider.notifier).save(type, color),
+          ),
+        ],
       ],
     );
   }

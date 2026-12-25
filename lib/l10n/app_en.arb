@@ -1899,10 +1899,6 @@
   "@qrPrintSectionMembers": {
     "description": "Section heading: choosing members."
   },
-  "qrPrintSearchLabel": "Search by name",
-  "@qrPrintSearchLabel": {
-    "description": "Label of the member search field on the print screen."
-  },
   "qrPrintCategoryFilterLabel": "Category",
   "@qrPrintCategoryFilterLabel": {
     "description": "Label of the category filter on the print screen."
@@ -2095,6 +2091,7 @@
       }
     }
   },
+  "qrPrintColorHint": "Choose a frame colour for each member type on this device. Select “No colour” to use the category colour.",
   "qrPrintTabLayout": "Layout",
   "@qrPrintTabLayout": {
     "description": "Tab label on the print screen: paper, card and spacing settings."

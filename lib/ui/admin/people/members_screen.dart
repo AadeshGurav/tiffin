@@ -16,6 +16,7 @@ import '../../shared_widgets/motion.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../l10n/messages.dart';
 import 'qr_print_screen.dart';
+import 'qr_print_settings_provider.dart';
 
 final _membersProvider = FutureProvider.autoDispose<List<Member>>((ref) async {
   return ref.watch(backendProvider).listMembers();
@@ -64,14 +65,7 @@ class MembersScreen extends ConsumerWidget {
         builder: (list) => SearchSortList<Member>(
           items: list,
           searchLabel: AppText.of(context).membersScreenSearchLabel,
-          searchFields: (m) => [
-            m.name,
-            m.qrCodeId,
-            m.category,
-            m.className,
-            m.rollNumber,
-            m.staffId,
-          ],
+          searchFields: (m) => memberSearchFields(m, AppText.of(context)),
           sorts: [
             SortOption(AppText.of(context).searchSortNameAz,
                 (a, b) => compareNames(a.name, b.name)),
@@ -126,7 +120,7 @@ class _MemberTile extends ConsumerWidget {
         text.membersScreenBalancesSummary(b.lunch, b.breakfast, b.brunch);
     final meals = ref.watch(anytimeMealsProvider).asData?.value ?? const [];
     final anytime = text.unitsLine(b, meals, anytimeOnly: true);
-    return ColoredBox(
+    return Material(
       color: t.color.surface,
       child: ListTile(
         minTileHeight: 72,
@@ -220,9 +214,13 @@ class _MemberTile extends ConsumerWidget {
     final QrCardData card;
     try {
       final backend = ref.read(backendProvider);
+      final text = AppText.of(context);
+      final colors = ref.read(qrTypeColorsProvider);
       final categories = await backend.listMenuCategories();
       card = qrCardFor(
         member,
+        text: text,
+        typeColors: colors,
         canteenName: (await backend.getSettings()).appName,
         categoryColors: {for (final c in categories) c.name: c.color},
       );

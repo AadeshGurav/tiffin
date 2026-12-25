@@ -2,7 +2,7 @@
 // queries or indexes. Pure so the matching rules can be tested without a UI.
 
 const _accented = 'àáâãäåāçćčèéêëēėęìíîïīłñńòóôõöøōšśùúûüūýÿžźż';
-const _plain = 'aaaaaaacccceeeeeeeiiiilnnooooooosssuuuuuyyzzz';
+const _plain = 'aaaaaaaccceeeeeeeiiiiilnnooooooossuuuuuyyzzz';
 
 /// Lower-cases and strips common Latin diacritics so "José" matches "jose".
 /// Other scripts (Devanagari etc.) pass through unchanged and match as typed.
