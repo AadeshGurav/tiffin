@@ -2,6 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tiffin/core/list_search.dart';
 
 void main() {
+  test('folds each Latin accent to its base letter', () {
+    expect(foldForSearch('Čèīłńōśùýž'), 'ceilnosuyz');
+  });
+
   group('matchesQuery', () {
     test('blank query matches everything', () {
       expect(matchesQuery('   ', ['anything']), isTrue);
