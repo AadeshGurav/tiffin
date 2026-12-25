@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
+import 'package:tiffin/core/time/meal_window.dart';
 import 'package:tiffin/core/errors.dart';
 import 'package:tiffin/core/meal_type.dart';
 import 'package:tiffin/data/backend.dart';
@@ -97,7 +98,7 @@ void main() {
         RecipeIngredient(ingredientId: rice.id, quantity: 0.2),
       ]));
       await b.addMenuEntry(MenuEntryDraft(
-        date: DateTime.now(),
+        date: toLocal(DateTime.now(), 'Asia/Kolkata'),
         meal: 'lunch',
         category: 'Normal',
         headcount: 1,

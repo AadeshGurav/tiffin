@@ -51,18 +51,34 @@ class HhMm {
 tz.TZDateTime toLocal(DateTime dt, String tzName) =>
     tz.TZDateTime.from(dt.toUtc(), tz.getLocation(tzName));
 
+/// The calendar key shared by settings, scans and menu entries.
+String ymd(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
 bool isSaturday(DateTime local) => local.weekday == DateTime.saturday;
+
+/// Timed services for one canteen-local calendar date. Names are stored in
+/// settings. Anytime meals have no window and are independent of this choice.
+enum MealSchedule {
+  brunch([MealType.brunch]),
+  breakfastAndLunch([MealType.breakfast, MealType.lunch]),
+  lunchOnly([MealType.lunch]),
+  breakfastOnly([MealType.breakfast]);
+
+  const MealSchedule(this.meals);
+  final List<MealType> meals;
+
+  static MealSchedule usualFor(DateTime date) =>
+      isSaturday(date) ? brunch : breakfastAndLunch;
+}
 
 /// The meal currently being served for [local], or null if nothing is.
 ///
-/// On Saturdays only brunch applies; on other days only breakfast and lunch.
-/// [windows] is keyed by [MealType.wire].
-MealType? currentMealType(DateTime local, Map<String, MealWindow> windows) {
-  if (isSaturday(local)) {
-    final brunch = windows[MealType.brunch.wire];
-    return (brunch != null && brunch.contains(local)) ? MealType.brunch : null;
-  }
-  for (final meal in const [MealType.breakfast, MealType.lunch]) {
+/// [windows] is keyed by [MealType.wire]. Without a date-specific choice,
+/// Saturdays serve brunch and all other days serve breakfast and lunch.
+MealType? currentMealType(DateTime local, Map<String, MealWindow> windows,
+    {MealSchedule? schedule}) {
+  for (final meal in (schedule ?? MealSchedule.usualFor(local)).meals) {
     final w = windows[meal.wire];
     if (w != null && w.contains(local)) return meal;
   }

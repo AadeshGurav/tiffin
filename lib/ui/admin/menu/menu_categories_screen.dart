@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
+import '../../../core/list_search.dart';
+import '../../shared_widgets/search_sort_list.dart';
 import '../../../domain/menu.dart';
 import '../../shared_widgets/nb_button.dart';
 import '../../shared_widgets/nb_feedback.dart';
@@ -44,47 +46,59 @@ class MenuCategoriesScreen extends ConsumerWidget {
           actionLabel: AppText.of(context).menuCategoriesScreenEmptyAction,
           onAction: () => _form(context, ref, null),
         ),
-        builder: (list) => ListView.separated(
-          itemCount: list.length,
-          separatorBuilder: nbRowSeparator,
-          itemBuilder: (_, i) {
-            final c = list[i];
-            return NbRow(
-              onTap: () => _form(context, ref, c),
-              child: Row(
-                children: [
-                  if (c.color != null) ...[
-                    Icon(Icons.circle, color: Color(c.color!), size: 20),
-                    const SizedBox(width: NbSpace.sm),
-                  ],
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(c.name, style: t.text.body),
-                        if (c.description != null)
-                          Text(c.description!, style: t.text.label),
-                      ],
+        builder: (all) => SearchSortList<MenuCategory>(
+          items: all,
+          searchLabel: AppText.of(context).memberPickerSearchLabel,
+          searchFields: (c) => [c.name, c.description],
+          sorts: [
+            SortOption(AppText.of(context).searchSortNameAz,
+                (a, b) => compareNames(a.name, b.name)),
+            SortOption(AppText.of(context).searchSortNewest,
+                (a, b) => b.createdAt.compareTo(a.createdAt)),
+          ],
+          builder: (context, list) => ListView.separated(
+            itemCount: list.length,
+            separatorBuilder: nbRowSeparator,
+            itemBuilder: (_, i) {
+              final c = list[i];
+              return NbRow(
+                onTap: () => _form(context, ref, c),
+                child: Row(
+                  children: [
+                    if (c.color != null) ...[
+                      Icon(Icons.circle, color: Color(c.color!), size: 20),
+                      const SizedBox(width: NbSpace.sm),
+                    ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(c.name, style: t.text.body),
+                          if (c.description != null)
+                            Text(c.description!, style: t.text.label),
+                        ],
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline),
-                    tooltip: AppText.of(context).tooltipDelete,
-                    onPressed: () async {
-                      final ok = await runGuarded(
-                        context,
-                        () =>
-                            ref.read(backendProvider).deleteMenuCategory(c.id),
-                        successMessage: AppText.of(context)
-                            .menuCategoriesScreenDeleteSuccess,
-                      );
-                      if (ok) ref.invalidate(_categoriesProvider);
-                    },
-                  ),
-                ],
-              ),
-            );
-          },
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline),
+                      tooltip: AppText.of(context).tooltipDelete,
+                      onPressed: () async {
+                        final ok = await runGuarded(
+                          context,
+                          () => ref
+                              .read(backendProvider)
+                              .deleteMenuCategory(c.id),
+                          successMessage: AppText.of(context)
+                              .menuCategoriesScreenDeleteSuccess,
+                        );
+                        if (ok) ref.invalidate(_categoriesProvider);
+                      },
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
         ),
       ),
     );

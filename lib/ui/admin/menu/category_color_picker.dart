@@ -11,10 +11,12 @@ import '../../theme/tokens.dart';
 class CategoryColorPicker extends StatelessWidget {
   const CategoryColorPicker({
     super.key,
+    this.label,
     required this.selected,
     required this.onChanged,
   });
 
+  final String? label;
   final CategoryColor? selected;
   final ValueChanged<CategoryColor?> onChanged;
 
@@ -25,7 +27,7 @@ class CategoryColorPicker extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(text.categoryColorLabel, style: t.text.label),
+        Text(label ?? text.categoryColorLabel, style: t.text.label),
         const SizedBox(height: NbSpace.xs),
         Wrap(
           spacing: NbSpace.sm,

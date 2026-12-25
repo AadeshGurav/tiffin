@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../../core/number_input.dart';
 import '../../../app/providers.dart';
 import '../../../core/meal_type.dart';
+import '../../../core/time/meal_window.dart';
 import '../../../domain/menu.dart';
 import '../../../domain/settings.dart';
 import '../../shared_widgets/nb_button.dart';
@@ -17,11 +18,19 @@ import 'menu_categories_screen.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../l10n/labels.dart';
 
-final _monthProvider = StateProvider.autoDispose<DateTime>(
-    (_) => DateTime(DateTime.now().year, DateTime.now().month));
+final _settingsProvider = StreamProvider.autoDispose<SettingsSnapshot>(
+    (ref) => ref.watch(backendProvider).watchSettings());
 
-final _selectedDayProvider =
-    StateProvider.autoDispose<DateTime>((_) => _dateOnly(DateTime.now()));
+DateTime _today(SettingsSnapshot settings) =>
+    _dateOnly(toLocal(DateTime.now(), settings.localTimezone));
+
+final _monthProvider = StateProvider.autoDispose<DateTime>((ref) {
+  final today = _today(ref.read(_settingsProvider).requireValue);
+  return DateTime(today.year, today.month);
+});
+
+final _selectedDayProvider = StateProvider.autoDispose<DateTime>(
+    (ref) => _today(ref.read(_settingsProvider).requireValue));
 
 final _menuProvider = FutureProvider.autoDispose<List<MenuEntry>>((ref) {
   final month = ref.watch(_monthProvider);
@@ -45,11 +54,32 @@ class MenuScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    return AsyncView<SettingsSnapshot>(
+      value: ref.watch(_settingsProvider),
+      onRetry: () => ref.invalidate(_settingsProvider),
+      builder: (settings) => _Calendar(settings),
+    );
+  }
+}
+
+class _Calendar extends ConsumerWidget {
+  const _Calendar(this.settings);
+  final SettingsSnapshot settings;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
     final month = ref.watch(_monthProvider);
     final selected = ref.watch(_selectedDayProvider);
     final entries = ref.watch(_menuProvider);
-    final meals = ref.watch(anytimeMealsProvider).asData?.value ?? const [];
+    final meals = settings.anytimeMeals;
+    final today = _today(settings);
+
+    void moveMonth(int delta) {
+      final next = DateTime(month.year, month.month + delta);
+      ref.read(_monthProvider.notifier).state = next;
+      ref.read(_selectedDayProvider.notifier).state = next;
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -70,15 +100,19 @@ class MenuScreen extends ConsumerWidget {
               IconButton(
                 icon: const Icon(Icons.chevron_left),
                 tooltip: AppText.of(context).tooltipPreviousMonth,
-                onPressed: () => ref.read(_monthProvider.notifier).state =
-                    DateTime(month.year, month.month - 1),
+                onPressed: () => moveMonth(-1),
               ),
-              Text(DateFormat('MMMM y').format(month), style: t.text.label),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(DateFormat.yMMMM().format(month),
+                      style: t.text.label),
+                ),
+              ),
               IconButton(
                 icon: const Icon(Icons.chevron_right),
                 tooltip: AppText.of(context).tooltipNextMonth,
-                onPressed: () => ref.read(_monthProvider.notifier).state =
-                    DateTime(month.year, month.month + 1),
+                onPressed: () => moveMonth(1),
               ),
             ],
           ),
@@ -111,9 +145,11 @@ class MenuScreen extends ConsumerWidget {
               return byMeal != 0 ? byMeal : a.category.compareTo(b.category);
             });
 
-          return Column(
+          return ListView(
+            padding: const EdgeInsets.only(bottom: 96),
             children: [
               _MonthGrid(
+                today: today,
                 month: month,
                 selected: selected,
                 entryCountByDay: {
@@ -127,22 +163,24 @@ class MenuScreen extends ConsumerWidget {
                     ref.read(_selectedDayProvider.notifier).state = day,
               ),
               const Divider(height: 0),
-              Expanded(
-                child: _DayPanel(
-                  day: selected,
-                  entries: dayEntries,
-                  catalogue: meals,
-                  onEdit: (e) => _editEntry(context, ref, e, meals),
-                  onDelete: (id) async {
-                    final ok = await runGuarded(
-                      context,
-                      () => ref.read(backendProvider).deleteMenuEntry(id),
-                      successMessage: AppText.of(context).menuScreenRemoved,
-                    );
-                    if (ok) ref.invalidate(_menuProvider);
-                  },
-                  onAdd: () => _addEntry(context, ref, selected),
-                ),
+              _DayPanel(
+                settings: settings,
+                onSchedule: selected.isAfter(today)
+                    ? () => _changeSchedule(context, ref, selected)
+                    : null,
+                day: selected,
+                entries: dayEntries,
+                catalogue: meals,
+                onEdit: (e) => _editEntry(context, ref, e, meals),
+                onDelete: (id) async {
+                  final ok = await runGuarded(
+                    context,
+                    () => ref.read(backendProvider).deleteMenuEntry(id),
+                    successMessage: AppText.of(context).menuScreenRemoved,
+                  );
+                  if (ok) ref.invalidate(_menuProvider);
+                },
+                onAdd: () => _addEntry(context, ref, selected),
               ),
             ],
           );
@@ -151,15 +189,74 @@ class MenuScreen extends ConsumerWidget {
     );
   }
 
+  Future<void> _changeSchedule(
+      BuildContext context, WidgetRef ref, DateTime day) async {
+    final text = AppText.of(context);
+    final current = settings.scheduleFor(day);
+    final usual = MealSchedule.usualFor(day);
+    var choice = current;
+    final selected = await showDialog<MealSchedule>(
+      context: context,
+      builder: (_) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          insetPadding: const EdgeInsets.all(NbSpace.md),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(text.menuTimedMeals, style: context.tokens.text.heading),
+              Text(DateFormat.yMMMEd().format(day),
+                  style: context.tokens.text.body),
+            ],
+          ),
+          scrollable: true,
+          content: RadioGroup<MealSchedule>(
+            groupValue: choice,
+            onChanged: (value) => setLocal(() => choice = value ?? choice),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final option in MealSchedule.values)
+                  RadioListTile<MealSchedule>(
+                    contentPadding: EdgeInsets.zero,
+                    value: option,
+                    title: Text(_label(text, option)),
+                    subtitle: option == usual ? Text(text.menuUsual) : null,
+                  ),
+                Text(text.menuSyncSchedule),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(text.menuScreenCancel)),
+            NbButton(
+                label: text.menuScreenSave,
+                onPressed: choice == current
+                    ? null
+                    : () => Navigator.pop(context, choice)),
+          ],
+        ),
+      ),
+    );
+    if (selected == null || !context.mounted) return;
+    await runGuarded(
+      context,
+      () => ref.read(backendProvider).setMealSchedule(day, selected),
+      successMessage: text.menuScheduleSaved,
+    );
+  }
+
   Future<void> _addEntry(
       BuildContext context, WidgetRef ref, DateTime day) async {
     final t = context.tokens;
     final categories = [...await ref.read(_categoriesProvider.future)];
-    final anytime = groupMeals(
-        (await ref.read(anytimeMealsProvider.future)).where((m) => m.active));
+    final anytime = groupMeals(settings.anytimeMeals.where((m) => m.active));
     if (!context.mounted) return;
     final date = day;
-    var meal = MealType.lunch.wire;
+    final text = AppText.of(context);
+    final schedule = settings.scheduleFor(day);
+    var meal = schedule.meals.last.wire;
     String? category = categories.isEmpty ? null : categories.first.name;
     final headcount = TextEditingController();
     final items = TextEditingController();
@@ -184,6 +281,7 @@ class MenuScreen extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Text('${text.menuTimedMeals} · ${_label(text, schedule)}'),
                 DropdownButton<String>(
                   value: meal,
                   isExpanded: true,
@@ -204,6 +302,9 @@ class MenuScreen extends ConsumerWidget {
                   ],
                   onChanged: (m) => setLocal(() => meal = m ?? meal),
                 ),
+                if (_mismatch(schedule, meal))
+                  Text(text.menuMealMismatch,
+                      style: t.text.label.copyWith(color: t.color.reject)),
                 const SizedBox(height: NbSpace.sm),
                 Text(AppText.of(context).menuScreenCategoryLabel,
                     style: t.text.label),
@@ -395,6 +496,18 @@ class MenuScreen extends ConsumerWidget {
   }
 }
 
+bool _mismatch(MealSchedule schedule, String meal) {
+  final type = MealType.tryWire(meal);
+  return type != null && !schedule.meals.contains(type);
+}
+
+String _label(AppText text, MealSchedule schedule) => switch (schedule) {
+      MealSchedule.brunch => text.mealBrunch,
+      MealSchedule.breakfastAndLunch => text.menuBreakfastLunch,
+      MealSchedule.lunchOnly => text.menuLunchOnly,
+      MealSchedule.breakfastOnly => text.menuBreakfastOnly,
+    };
+
 /// A colour + a letter per meal — never colour alone (PRD §14.3).
 /// Resolved from the palette rather than a const map, so it follows the theme.
 Color _mealColor(TiffinPalette c, String meal) =>
@@ -411,6 +524,7 @@ int _mealOrder(String meal) =>
 
 class _MonthGrid extends StatelessWidget {
   const _MonthGrid({
+    required this.today,
     required this.month,
     required this.selected,
     required this.entryCountByDay,
@@ -418,6 +532,7 @@ class _MonthGrid extends StatelessWidget {
     required this.onSelect,
   });
 
+  final DateTime today;
   final DateTime month;
   final DateTime selected;
   final Map<int, int> entryCountByDay;
@@ -433,7 +548,6 @@ class _MonthGrid extends StatelessWidget {
     final leadingBlanks = firstOfMonth.weekday - 1;
     final cells = leadingBlanks + daysInMonth;
     final rows = (cells / 7).ceil();
-    final today = _dateOnly(DateTime.now());
 
     return Padding(
       padding: const EdgeInsets.all(NbSpace.sm),
@@ -471,66 +585,78 @@ class _MonthGrid extends StatelessWidget {
 
   Widget _cell(TiffinTokens t, int day, DateTime today) {
     if (day < 1 || day > DateTime(month.year, month.month + 1, 0).day) {
-      return const AspectRatio(aspectRatio: 1, child: SizedBox.shrink());
+      return const SizedBox.shrink();
     }
     final date = DateTime(month.year, month.month, day);
     final isSelected = _sameDay(date, selected);
     final isToday = _sameDay(date, today);
     final meals = mealsByDay[day] ?? const <String>{};
+    final markers = [
+      for (final m in MealType.values)
+        if (meals.contains(m.wire)) m.wire,
+      if (meals.any((m) => MealType.tryWire(m) == null)) '',
+    ];
     final count = entryCountByDay[day] ?? 0;
 
-    return AspectRatio(
-      aspectRatio: 1,
+    return SizedBox(
+      height: 56,
       child: Padding(
         padding: const EdgeInsets.all(2),
-        child: GestureDetector(
-          onTap: () => onSelect(date),
-          child: Container(
-            decoration: BoxDecoration(
-              color: isSelected ? t.color.ink : t.color.surface,
-              border: Border.all(
-                color: isToday ? t.color.accent : t.color.ink,
-                width: isSelected || isToday
-                    ? t.shape.borderBold
-                    : t.shape.borderHair,
+        child: Semantics(
+          button: true,
+          selected: isSelected,
+          child: InkWell(
+            onTap: () => onSelect(date),
+            child: Container(
+              decoration: BoxDecoration(
+                color: isSelected ? t.color.ink : t.color.surface,
+                border: Border.all(
+                  color: isToday ? t.color.accent : t.color.ink,
+                  width: isSelected || isToday
+                      ? t.shape.borderBold
+                      : t.shape.borderHair,
+                ),
+                boxShadow: isSelected ? t.shape.shadowRestrained : null,
               ),
-              boxShadow: isSelected ? t.shape.shadowRestrained : null,
-            ),
-            padding: const EdgeInsets.all(3),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('$day',
-                    style: t.text.label.copyWith(
-                        color: isSelected ? t.color.surface : t.color.ink)),
-                const Spacer(),
-                if (count > 0)
-                  Row(
-                    children: [
-                      for (final m in MealType.values)
-                        if (meals.contains(m.wire))
-                          Container(
-                            width: 6,
-                            height: 6,
-                            margin: const EdgeInsets.only(right: 2),
-                            color: _mealColor(t.color, m.wire),
-                          ),
-                      if (meals.any((m) => MealType.tryWire(m) == null))
-                        Container(
-                          width: 6,
-                          height: 6,
-                          margin: const EdgeInsets.only(right: 2),
-                          color: _mealColor(t.color, ''),
-                        ),
-                      const Spacer(),
-                      Text('$count',
+              padding: const EdgeInsets.all(3),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: FittedBox(
+                      alignment: Alignment.topLeft,
+                      fit: BoxFit.scaleDown,
+                      child: Text('$day',
+                          semanticsLabel: DateFormat.yMMMMEEEEd().format(date),
                           style: t.text.label.copyWith(
-                              fontSize: 10,
                               color:
                                   isSelected ? t.color.surface : t.color.ink)),
-                    ],
+                    ),
                   ),
-              ],
+                  if (count > 0)
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final meal in markers)
+                            Container(
+                              width: 6,
+                              height: 6,
+                              margin: const EdgeInsets.only(right: 2),
+                              color: _mealColor(t.color, meal),
+                            ),
+                          Text('$count',
+                              style: t.text.label.copyWith(
+                                  fontSize: 10,
+                                  color: isSelected
+                                      ? t.color.surface
+                                      : t.color.ink)),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -542,6 +668,8 @@ class _MonthGrid extends StatelessWidget {
 class _DayPanel extends StatelessWidget {
   const _DayPanel({
     required this.day,
+    required this.settings,
+    required this.onSchedule,
     required this.entries,
     required this.catalogue,
     required this.onEdit,
@@ -550,6 +678,8 @@ class _DayPanel extends StatelessWidget {
   });
 
   final DateTime day;
+  final SettingsSnapshot settings;
+  final VoidCallback? onSchedule;
   final List<MenuEntry> entries;
   final List<AnytimeMeal> catalogue;
   final ValueChanged<MenuEntry> onEdit;
@@ -559,11 +689,31 @@ class _DayPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return ListView(
+    final text = AppText.of(context);
+    final schedule = settings.scheduleFor(day);
+    final usual = MealSchedule.usualFor(day);
+    return Padding(
       padding: const EdgeInsets.all(NbSpace.md),
-      children: [
-        Text(DateFormat('EEEE, MMMM d').format(day).toUpperCase(),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(DateFormat.yMMMMEEEEd().format(day).toUpperCase(),
             style: t.text.heading),
+        const SizedBox(height: NbSpace.sm),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(text.menuTimedMeals, style: t.text.label),
+          subtitle: Text(_label(text, schedule), style: t.text.body),
+          trailing: onSchedule == null
+              ? null
+              : IconButton(
+                  tooltip: text.menuChangeSchedule,
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed: onSchedule,
+                ),
+          onTap: onSchedule,
+        ),
+        if (usual != schedule)
+          Text('${text.menuUsual} · ${_label(text, usual)}'),
+        if (onSchedule == null) Text(text.errMealScheduleLocked),
         const SizedBox(height: NbSpace.sm),
         if (entries.isEmpty)
           NbSurface(
@@ -605,6 +755,10 @@ class _DayPanel extends StatelessWidget {
                                   e.headcount),
                               style: t.text.label),
                           Text(e.items.join(', '), style: t.text.body),
+                          if (_mismatch(schedule, e.meal))
+                            Text(text.menuMealMismatch,
+                                style: t.text.label
+                                    .copyWith(color: t.color.reject)),
                         ],
                       ),
                     ),
@@ -621,7 +775,7 @@ class _DayPanel extends StatelessWidget {
         NbButton.secondary(
             label: AppText.of(context).menuScreenAddEntryForDay,
             onPressed: onAdd),
-      ],
+      ]),
     );
   }
 }

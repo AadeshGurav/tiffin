@@ -44,6 +44,7 @@ class _QrPrintPreviewScreenState extends State<QrPrintPreviewScreen> {
         sizeMm: Size(plan.cardWidth, plan.cardHeight),
         pixelsPerMm: _pixelsPerMm,
       ));
+      if (!mounted) return Uint8List(0);
       _done.value = pngs.length;
     }
     return buildQrSheetPdf(cardPngs: pngs, plan: plan);

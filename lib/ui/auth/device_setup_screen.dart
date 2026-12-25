@@ -142,6 +142,7 @@ class _DeviceSetupScreenState extends ConsumerState<DeviceSetupScreen> {
             const SizedBox(height: NbSpace.md),
             NbTextField(
                 label: text.onlinePasswordLabel,
+                hint: text.createPasswordHint,
                 controller: _password,
                 obscure: true),
           ]

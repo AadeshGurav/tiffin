@@ -16,6 +16,7 @@ import 'package:tiffin/data/store.dart';
 Future<({Backend backend, FakeFirebaseFirestore db})> fakeBackend({
   Role deviceRole = Role.admin,
   FakeFirebaseFirestore? db,
+  Future<DateTime?> Function()? serverTime,
 }) async {
   if (db == null) SharedPreferences.setMockInitialValues({});
   db ??= FakeFirebaseFirestore();
@@ -23,6 +24,7 @@ Future<({Backend backend, FakeFirebaseFirestore db})> fakeBackend({
     Store(db, 'test-canteen'),
     await SharedPreferences.getInstance(),
     deviceRole: deviceRole,
+    serverTime: serverTime,
     scratch: Directory.systemTemp.createTempSync('tiffin-test'),
   );
   return (backend: backend, db: db);

@@ -39,7 +39,11 @@ import '../system/settings_service.dart';
 /// goes below zero and shows up in reports. That's the accepted cost of
 /// scanning without a network.
 class ScanService {
-  ScanService(this._store, this._settings, this._notifications);
+  ScanService(this._store, this._settings, this._notifications,
+      {DateTime Function() now = DateTime.now})
+      : _now = now;
+
+  final DateTime Function() _now;
 
   final Store _store;
   final SettingsService _settings;
@@ -61,7 +65,7 @@ class ScanService {
   }) async {
     assert(mealTypeOverride == null || anytimeMealId == null,
         'a scan is timed or anytime, not both');
-    final nowUtc = DateTime.now().toUtc();
+    final nowUtc = _now().toUtc();
     final settings = await _settings.read();
     final nowLocal = toLocal(nowUtc, settings.localTimezone);
     final anytime =
@@ -97,7 +101,9 @@ class ScanService {
       final windows = settings.mealWindows.map(
         (k, v) => MapEntry(k, MealWindow.parse(v.toJson())),
       );
-      final mealType = mealTypeOverride ?? currentMealType(nowLocal, windows);
+      final mealType = mealTypeOverride ??
+          currentMealType(nowLocal, windows,
+              schedule: settings.scheduleFor(nowLocal));
       if (mealType == null) {
         _log.info('rejected reason=no_meal_window member_id=${member.id}');
         return ScanResult(
@@ -327,8 +333,3 @@ class ScanService {
     }
   }
 }
-
-/// `YYYY-MM-DD` of a local date — the day key scans, menu entries and
-/// purchase items share.
-String ymd(DateTime d) =>
-    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';

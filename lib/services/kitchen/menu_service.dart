@@ -5,7 +5,7 @@ import '../../core/sentinels.dart';
 import '../../data/store.dart';
 import '../../domain/menu.dart';
 import '../../core/meal_type.dart';
-import '../scanning/scan_service.dart' show ymd;
+import '../../core/time/meal_window.dart' show ymd;
 import '../system/settings_service.dart';
 
 /// Menu categories + menu entries (PRD §6.5). Categories are an editable

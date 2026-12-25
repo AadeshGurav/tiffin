@@ -6,6 +6,7 @@ library;
 
 import '../core/errors.dart';
 import '../core/meal_type.dart';
+import '../core/time/meal_window.dart';
 
 class MealWindowConfig {
   const MealWindowConfig({required this.start, required this.end});
@@ -105,10 +106,18 @@ List<AnytimeMeal> groupMeals(Iterable<AnytimeMeal> meals) {
 }
 
 class SettingsSnapshot {
+  static final _schedules = MealSchedule.values.asNameMap();
+
   factory SettingsSnapshot.fromJson(Map<String, dynamic> j) => SettingsSnapshot(
         graceAllowanceEnabled: j['graceAllowanceEnabled'] as bool,
         graceAllowanceUnits: (j['graceAllowanceUnits'] as num).toInt(),
         reversalWindowMinutes: (j['reversalWindowMinutes'] as num).toInt(),
+        mealScheduleOverrides: {
+          if (j['mealScheduleOverrides'] case final Map<String, dynamic> dates)
+            for (final entry in dates.entries)
+              if (_schedules[entry.value] case final schedule?)
+                entry.key: schedule,
+        },
         mealWindows: (j['mealWindows'] as Map<String, dynamic>).map(
           (k, v) =>
               MapEntry(k, MealWindowConfig.fromJson(v as Map<String, dynamic>)),
@@ -136,6 +145,7 @@ class SettingsSnapshot {
     required this.graceAllowanceUnits,
     required this.reversalWindowMinutes,
     required this.mealWindows,
+    this.mealScheduleOverrides = const {},
     required this.localTimezone,
     required this.upiId,
     required this.upiPayeeName,
@@ -156,6 +166,10 @@ class SettingsSnapshot {
 
   /// Keyed by meal type wire name: 'breakfast' | 'lunch' | 'brunch'.
   final Map<String, MealWindowConfig> mealWindows;
+  final Map<String, MealSchedule> mealScheduleOverrides;
+
+  MealSchedule scheduleFor(DateTime localDate) =>
+      mealScheduleOverrides[ymd(localDate)] ?? MealSchedule.usualFor(localDate);
 
   final String localTimezone;
   final String upiId;
@@ -222,6 +236,8 @@ class SettingsSnapshot {
         'graceAllowanceUnits': graceAllowanceUnits,
         'reversalWindowMinutes': reversalWindowMinutes,
         'mealWindows': mealWindows.map((k, v) => MapEntry(k, v.toJson())),
+        'mealScheduleOverrides': mealScheduleOverrides
+            .map((day, schedule) => MapEntry(day, schedule.name)),
         'localTimezone': localTimezone,
         'upiId': upiId,
         'upiPayeeName': upiPayeeName,

@@ -248,6 +248,15 @@
   "recipesScreenCancel": "Cancel",
   "recipesScreenSave": "Save",
   "recipesScreenSaveSuccess": "Saved.",
+  "menuChangeSchedule": "Change meals for this date",
+  "menuTimedMeals": "Meals served",
+  "menuBreakfastLunch": "Breakfast and lunch",
+  "menuLunchOnly": "Lunch only",
+  "menuBreakfastOnly": "Breakfast only",
+  "menuUsual": "Usual",
+  "menuMealMismatch": "This entry won’t count toward plates or stock for the scheduled meal.",
+  "menuSyncSchedule": "Save online, then sync all phones before service. Menu entries and anytime meals stay unchanged.",
+  "menuScheduleSaved": "Meals saved. Sync devices before service.",
   "menuScreenTitle": "Menu calendar",
   "mealWithGroup": "{group} · {meal}",
   "@mealWithGroup": {
@@ -289,7 +298,7 @@
   "menuScreenNewCategoryTitle": "New category",
   "menuScreenNameLabel": "Name",
   "menuScreenCreateButton": "Create",
-  "menuScreenNothingPlanned": "Nothing planned for this day.",
+  "menuScreenNothingPlanned": "No menu entries yet. Add one to track plates and stock.",
   "menuScreenDayEntrySummary": "{mealType} · {category}  ·  ~{headcount, plural, =1{1 plate} other{{headcount} plates}}",
   "@menuScreenDayEntrySummary": {
     "description": "One menu entry in the day list; headcount is the planned number of plates.",
@@ -999,7 +1008,7 @@
   },
   "mealBrunch": "Brunch",
   "@mealBrunch": {
-    "description": "Meal name (Saturday service)."
+    "description": "Meal name. Brunch is the usual Saturday meal."
   },
   "roleAdmin": "Admin",
   "@roleAdmin": {
@@ -1358,6 +1367,7 @@
   "errPurchaseItemNotFound": "That shopping item no longer exists.",
   "errExpenseAmountNegative": "The amount can't be negative.",
   "errSettingsNegative": "These values can't be negative.",
+  "errMealScheduleLocked": "Choose a future date to change meals.",
   "errSettingsBadTimezone": "{name} isn't a time zone. Pick one from the list.",
   "@errSettingsBadTimezone": {
     "description": "On an error message. name = a person's or item's name.",
@@ -1764,8 +1774,8 @@
   "errAccountOtherMethod": "That account already exists with a different sign-in method. Sign in the way you did before, then add this one in Settings.",
   "errSignInMethodOff": "This way of signing in is not turned on yet. Ask the app owner, or use email.",
   "errMethodAlreadyAdded": "That sign-in method is already added to this account.",
-  "settingsScreenAddMethodTitle": "Add a sign-in method",
-  "settingsScreenAddMethodSubtitle": "Link Google or Microsoft to your account for easier sign-in",
+  "settingsScreenAddMethodTitle": "Sign-in methods",
+  "settingsScreenAddMethodSubtitle": "Link email, Google or another method to sign in as the same account",
   "addMethodGoogle": "Add Google",
   "addMethodMicrosoft": "Add Microsoft",
   "addMethodDone": "Sign-in method added",
@@ -1898,10 +1908,6 @@
   "qrPrintSectionMembers": "Who to print",
   "@qrPrintSectionMembers": {
     "description": "Section heading: choosing members."
-  },
-  "qrPrintSearchLabel": "Search by name",
-  "@qrPrintSearchLabel": {
-    "description": "Label of the member search field on the print screen."
   },
   "qrPrintCategoryFilterLabel": "Category",
   "@qrPrintCategoryFilterLabel": {
@@ -2095,6 +2101,7 @@
       }
     }
   },
+  "qrPrintColorHint": "Choose a frame colour for each member type on this device. Select “No colour” to use the category colour.",
   "qrPrintTabLayout": "Layout",
   "@qrPrintTabLayout": {
     "description": "Tab label on the print screen: paper, card and spacing settings."
@@ -2111,5 +2118,54 @@
   },
   "@writeRejectedDismiss": {
     "description": "Closes the refused-save banner."
-  }
+  },
+  "errOnlineBadCredentials": "Incorrect email or password. If you signed up with Google or another provider, sign in with that first.",
+  "errLinkWrongAccount": "That is a different account. Sign in with the account that already uses this email.",
+  "errCredentialAlreadyInUse": "That sign-in is already linked to a different account. Sign in with that account directly instead.",
+  "errRequiresRecentLogin": "Please sign out and sign in again before changing this sign-in method.",
+  "errCannotRemoveLastSignInMethod": "Keep at least one sign-in method on your account.",
+  "linkAccountTitle": "Link to your existing account",
+  "linkAccountBody": "An account for {email} already exists. Sign in with your existing method below to link {provider} to the same account.",
+  "@linkAccountBody": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      },
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "linkAccountBodyNoEmail": "That {provider} account matches an existing user. Sign in with your existing method below to link {provider} to the same account.",
+  "@linkAccountBodyNoEmail": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "linkAccountPasswordHint": "Or verify with your existing password",
+  "linkAccountSubmit": "Sign in and link",
+  "signInMethodsLinkedGroup": "Linked to this account",
+  "signInMethodsAddGroup": "Add another method",
+  "signInMethodLabel": "{provider, select, google{Google} microsoft{Microsoft} apple{Apple} password{Email & password} other{{provider}}}",
+  "@signInMethodLabel": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "addMethodEmail": "Add email & password",
+  "addMethodApple": "Add Apple",
+  "addMethodEmailBody": "Set a password so you can also sign in using {email} and password.",
+  "@addMethodEmailBody": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "methodUnlinkTooltip": "Remove method",
+  "methodUnlinked": "Sign-in method removed"
 }

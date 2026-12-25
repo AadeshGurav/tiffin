@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../domain/member.dart';
+import '../../l10n/app_localizations.dart';
 import '../theme/category_palette.dart';
 
 /// Everything one printed member card says.
@@ -221,17 +222,24 @@ Future<Uint8List> renderQrCardPng(
   }
 }
 
-/// The card for [member], framed in the colour of their category (neutral when
-/// the category has none or no longer exists).
+String memberTypeLabel(String type, AppText text) => type == 'student'
+    ? text.membersScreenTypeStudent
+    : text.membersScreenTypeStaff;
+
+/// Type colours override the dietary group only when the admin chooses one.
 QrCardData qrCardFor(
   Member member, {
+  required AppText text,
+  required Map<String, CategoryColor> typeColors,
   required String canteenName,
   required Map<String, int?> categoryColors,
 }) =>
     QrCardData(
       qrData: member.qrCodeId,
       memberName: member.name,
-      categoryName: member.category,
+      categoryName:
+          '${memberTypeLabel(member.type, text)} · ${member.category}',
       canteenName: canteenName,
-      color: cardColorFor(categoryColors[member.category]),
+      color: typeColors[member.type]?.color ??
+          cardColorFor(categoryColors[member.category]),
     );

@@ -1,8 +1,8 @@
 import 'package:collection/collection.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 import '../../core/errors.dart';
-import '../../core/meal_type.dart';
 import '../../core/role.dart';
 import '../../core/time/meal_window.dart';
 import '../../data/store.dart';
@@ -10,7 +10,6 @@ import '../../domain/inventory.dart';
 import '../../domain/menu.dart';
 import '../../domain/ops.dart';
 import '../../domain/settings.dart';
-import '../scanning/scan_service.dart' show ymd;
 import 'settings_service.dart';
 
 /// Persistent in-app reminders (PRD §6.5.2). No scheduled job: [generateDue]
@@ -116,12 +115,9 @@ class NotificationService {
   }
 
   Future<void> _prepReminders(
-      DateTime localNow, SettingsSnapshot s, _Upsert upsert) async {
+      tz.TZDateTime localNow, SettingsSnapshot s, _Upsert upsert) async {
     final day = ymd(localNow);
-    final meals = isSaturday(localNow)
-        ? const [MealType.brunch]
-        : const [MealType.breakfast, MealType.lunch];
-    for (final meal in meals) {
+    for (final meal in s.scheduleFor(localNow).meals) {
       final window = s.mealWindows[meal.wire];
       if (window == null) continue;
       final planned = (await _store.cached(_store
@@ -132,9 +128,9 @@ class NotificationService {
           .isNotEmpty;
       if (!planned) continue;
 
-      final parts = window.start.split(':');
-      final startLocal = DateTime(localNow.year, localNow.month, localNow.day,
-          int.parse(parts[0]), int.parse(parts[1]));
+      final start = HhMm.parse(window.start);
+      final startLocal = tz.TZDateTime(localNow.location, localNow.year,
+          localNow.month, localNow.day, start.hour, start.minute);
       final minutesUntil = startLocal.difference(localNow).inSeconds / 60.0;
       if (minutesUntil < 0 || minutesUntil > s.prepLeadMinutes) continue;
       upsert('prep_reminder', '${day}_${meal.wire}', {

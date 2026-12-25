@@ -8,113 +8,11 @@ import 'package:firebase_core/firebase_core.dart';
 import '../core/errors.dart';
 import '../core/logging.dart';
 import '../core/role.dart';
+import 'access_models.dart';
+import 'online_auth.dart';
 import 'store.dart';
 
-/// Where this phone stands with the canteen. Drives the whole routing
-/// decision before anyone signs in (see `AppGate`).
-sealed class Access {
-  const Access();
-}
-
-/// No Firebase identity on this phone yet.
-class SignedOut extends Access {
-  const SignedOut();
-}
-
-/// Has an identity but no device record in this canteen — first join, or after starting over.
-class NotJoined extends Access {
-  const NotJoined();
-}
-
-class PendingApproval extends Access {
-  const PendingApproval(this.device, {this.delivered = true});
-  final Device device;
-
-  /// False while the request exists only on this phone: the admin cannot
-  /// see it until it reaches the server.
-  final bool delivered;
-}
-
-class Removed extends Access {
-  const Removed(this.device);
-  final Device device;
-}
-
-/// An approved phone. Offline accounts sign in on it, capped at [Device.role].
-class ApprovedDevice extends Access {
-  const ApprovedDevice(this.device);
-  final Device device;
-}
-
-/// Signed in with an online (email) account.
-class OnlineAccess extends Access {
-  const OnlineAccess(this.account);
-  final OnlineAccount account;
-}
-
-/// Signed in with an online account the admin has not approved, or has turned off.
-class OnlineRefused extends Access {
-  const OnlineRefused(this.email, {this.pending = false});
-  final String email;
-
-  /// Asked to join and not yet approved, as opposed to turned off.
-  final bool pending;
-}
-
-class Device {
-  const Device({
-    required this.uid,
-    required this.name,
-    required this.status,
-    required this.role,
-    this.platform,
-    this.requestedAt,
-  });
-
-  factory Device.fromJson(Json j) => Device(
-        uid: j['id'] as String,
-        name: j['name'] as String? ?? '?',
-        status: j['status'] as String? ?? 'pending',
-        role: Role.values.where((r) => r.wire == j['role']).firstOrNull ??
-            Role.scanner,
-        platform: j['platform'] as String?,
-        requestedAt: DateTime.tryParse(j['requestedAt'] as String? ?? ''),
-      );
-
-  final String uid;
-  final String name;
-  final String status; // pending | approved | removed
-  final Role role;
-  final String? platform;
-  final DateTime? requestedAt;
-
-  /// What the admin matches against this phone's waiting screen.
-  String get code => uid.substring(0, 6).toUpperCase();
-}
-
-class OnlineAccount {
-  const OnlineAccount({
-    required this.uid,
-    required this.email,
-    required this.role,
-    required this.status,
-  });
-
-  factory OnlineAccount.fromJson(Json j) => OnlineAccount(
-        uid: j['id'] as String,
-        email: j['email'] as String? ?? '',
-        role: Role.values.where((r) => r.wire == j['role']).firstOrNull ??
-            Role.scanner,
-        status: j['status'] as String? ?? 'inactive',
-      );
-
-  final String uid;
-  final String email;
-  final Role role;
-  final String status;
-
-  bool get isActive => status == 'active';
-}
+export 'access_models.dart';
 
 /// Phones, online accounts, and the first-owner claim. Every rule here is
 /// also enforced by `firestore.rules`; this class only decides what to ask.
@@ -149,15 +47,34 @@ class AccessService {
         };
       });
 
-  Stream<Access> _watchOnline(User u) =>
-      _store.doc(Col.onlineUsers, u.uid).snapshots().map((s) {
-        final account =
-            s.exists ? OnlineAccount.fromJson(Store.withId(s)) : null;
-        return account != null && account.isActive
-            ? OnlineAccess(account)
-            : OnlineRefused(u.email ?? '',
-                pending: account == null || account.status == 'pending');
-      });
+  Stream<Access> _watchOnline(User u) {
+    var asked = false;
+    return _store
+        .doc(Col.onlineUsers, u.uid)
+        .snapshots(includeMetadataChanges: true)
+        .map((s) {
+      // Signed in but never asked (the screen that should have sent the
+      // request was replaced first, or it failed): file it here, or the admin
+      // has nothing to approve. Only once the server says the row is missing.
+      if (!s.exists && !s.metadata.isFromCache && !asked) {
+        asked = true;
+        unawaited(requestOnlineAccess(u).then((_) {},
+            onError: (Object e, StackTrace st) {
+          asked = false;
+          _log.warning('join request failed', e, st);
+        }));
+      }
+      final account = s.exists ? OnlineAccount.fromJson(Store.withId(s)) : null;
+      final email = account != null && account.email.isNotEmpty
+          ? account.email
+          : userEmailLabel(u);
+      return account != null && account.isActive
+          ? OnlineAccess(account)
+          : OnlineRefused(email,
+              pending: account == null || account.status == 'pending',
+              delivered: s.exists && !s.metadata.hasPendingWrites);
+    });
+  }
 
   // ---- this phone ------------------------------------------------------
 
@@ -226,56 +143,59 @@ class AccessService {
 
   // ---- online accounts --------------------------------------------------------
 
-  /// Signs in, and — for someone this canteen has not seen — asks to join as
-  /// a pending scanner. An inactive or pending account stays signed in so the
-  /// waiting screen can say so, rather than failing with a bare error.
+  /// Signs in (or creates a new account if needed), and — for someone this
+  /// canteen has not seen — asks to join as a pending scanner. An inactive or
+  /// pending account stays signed in so the waiting screen can say so.
   Future<OnlineAccount> signInOnline(String email, String password) async {
-    final cred = await _auth.signInWithEmailAndPassword(
-        email: email.trim(), password: password);
-    return requestOnlineAccess(cred.user!);
+    final user = await signInOrCreateWithEmail(_auth, email, password);
+    return requestOnlineAccess(user);
   }
 
   /// The signed-in person's account in this canteen, creating the pending
   /// join request if there is none yet.
-  Future<OnlineAccount> requestOnlineAccess(User user) async {
+  Future<OnlineAccount> requestOnlineAccess(User user) =>
+      // One write per person at a time: a second `set` of the same row is an
+      // update, which the rules refuse to anyone but an admin.
+      _requests[user.uid] ??= _fileRequest(user).whenComplete(() {
+        _requests.remove(user.uid);
+      });
+
+  final _requests = <String, Future<OnlineAccount>>{};
+
+  Future<OnlineAccount> _fileRequest(User user) async {
     final ref = _store.doc(Col.onlineUsers, user.uid);
     final row = await _store.freshDoc(ref);
     final owner = await _isOwner(user);
     if (row != null && !(owner && row['status'] != 'active')) {
       return OnlineAccount.fromJson(row);
     }
+    final email = userEmailLabel(user);
     if (owner) {
       // The creator must never be locked out of their own canteen, whatever
       // happened to their row.
       await _store.commit(
           _store.batch()
             ..set(ref, {
-              'email': user.email ?? '',
+              'email': email,
               'role': Role.admin.wire,
               'status': 'active',
               'createdAt': DateTime.now().toUtc().toIso8601String(),
             }),
           'onlineUsers.reclaim');
       return OnlineAccount(
-          uid: user.uid,
-          email: user.email ?? '',
-          role: Role.admin,
-          status: 'active');
+          uid: user.uid, email: email, role: Role.admin, status: 'active');
     }
     await _store.commit(
         _store.batch()
           ..set(ref, {
-            'email': user.email ?? '',
+            'email': email,
             'role': Role.scanner.wire,
             'status': 'pending',
             'requestedAt': DateTime.now().toUtc().toIso8601String(),
           }),
         'onlineUsers.request');
     return OnlineAccount(
-        uid: user.uid,
-        email: user.email ?? '',
-        role: Role.scanner,
-        status: 'pending');
+        uid: user.uid, email: email, role: Role.scanner, status: 'pending');
   }
 
   Future<bool> _isOwner(User user) async {

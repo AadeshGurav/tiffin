@@ -101,6 +101,21 @@ describe('data access by phone role', () => {
     await assertFails(updateDoc(doc(db, 'canteens/c1/members/m1'), { name: 'Changed' }));
   });
 
+  test('scanners sync date schedules but only admins can change them', async () => {
+    const settings = (role) => doc(phone(role), 'canteens/c1/meta/settings');
+    const change = { 'mealScheduleOverrides.2027-01-02': 'lunchOnly' };
+    await assertSucceeds(setDoc(settings('admin'), { localTimezone: 'Asia/Kolkata' }));
+    await assertSucceeds(updateDoc(settings('admin'), change));
+    for (const role of ['counter', 'scanner']) {
+      const ref = settings(role);
+      const read = await assertSucceeds(getDoc(ref));
+      if (read.data().mealScheduleOverrides['2027-01-02'] !== 'lunchOnly') {
+        throw new Error('The lunch schedule did not reach the serving phone');
+      }
+      await assertFails(updateDoc(ref, { 'mealScheduleOverrides.2027-01-02': 'brunch' }));
+    }
+  });
+
   test('a scanner phone may only lower a balance (a scan), never raise it', async () => {
     const db = phone('scanner');
     await assertSucceeds(updateDoc(doc(db, 'canteens/c1/members/m1'),

@@ -28,6 +28,23 @@ void main() {
     expect(devices.single.uid, joiner.user!.uid);
   });
 
+  test('a signed-in person with no request gets one filed for the admin',
+      () async {
+    // The screen that should have asked can be gone before it gets to (a
+    // provider sign-in swaps screens), leaving "waiting" with nothing to see.
+    final joiner = phone(MockFirebaseAuth(
+        signedIn: true, mockUser: MockUser(uid: 'u1', email: 'new@b.c')));
+    final access = await joiner
+        .watch()
+        .firstWhere((a) => a is OnlineRefused && a.delivered);
+    expect((access as OnlineRefused).pending, isTrue);
+
+    final admin = phone(MockFirebaseAuth());
+    final accounts = await admin.onlineAccounts().first;
+    expect(accounts.single.email, 'new@b.c');
+    expect(accounts.single.status, 'pending');
+  });
+
   test('the joining phone sees its own request as waiting', () async {
     final joiner = phone(MockFirebaseAuth());
     await joiner.requestApproval('Counter 1');

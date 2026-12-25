@@ -24,6 +24,8 @@ enum ErrorCode {
   noSuchAccount,
   userNotFound,
   onlineAccountsDisabled,
+  cannotRemoveLastSignInMethod,
+  linkWrongAccount,
 
   // devices & firebase
   deviceNotApproved,
@@ -80,6 +82,7 @@ enum ErrorCode {
   settingsBadTimezone,
   settingsBadTime,
   settingsWindowOrder,
+  mealScheduleLocked,
   settingsBlank,
   mealNameBlank,
   mealNameTaken,

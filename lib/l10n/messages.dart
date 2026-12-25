@@ -5,6 +5,7 @@ import 'package:logging/logging.dart';
 import '../core/error_report.dart';
 import '../core/errors.dart';
 import '../core/role.dart';
+import '../data/online_auth.dart';
 import '../domain/ledger.dart';
 import '../domain/ops.dart';
 import '../domain/settings.dart' show AnytimeMeal;
@@ -45,6 +46,7 @@ extension AppTextMessages on AppText {
   String? _knownText(Object error) => switch (error) {
         AppException(code: ErrorCode.internal) => null,
         AppException e => _appError(e),
+        PendingCredentialLinkException() => errAccountOtherMethod,
         FirebaseAuthException e => _authError(e.code),
         FirebaseException e => _firestoreError(e.code),
         _ => null,
@@ -61,15 +63,16 @@ extension AppTextMessages on AppText {
         'wrong-password' ||
         'user-not-found' ||
         'invalid-email' =>
-          errBadCredentials,
+          errOnlineBadCredentials,
         'network-request-failed' => errNeedsInternet,
         'account-exists-with-different-credential' => errAccountOtherMethod,
-        'credential-already-in-use' => errAccountOtherMethod,
+        'credential-already-in-use' => errCredentialAlreadyInUse,
         'operation-not-allowed' ||
         'admin-restricted-operation' =>
           errSignInMethodOff,
         'provider-already-linked' => errMethodAlreadyAdded,
         'email-already-in-use' => errEmailInUse,
+        'requires-recent-login' => errRequiresRecentLogin,
         'weak-password' => errPasswordTooShort(6),
         _ => null,
       };
@@ -106,6 +109,8 @@ extension AppTextMessages on AppText {
       ErrorCode.noSuchAccount => errNoSuchAccount(s('name')),
       ErrorCode.userNotFound => errUserNotFound,
       ErrorCode.onlineAccountsDisabled => errOnlineAccountsDisabled,
+      ErrorCode.linkWrongAccount => errLinkWrongAccount,
+      ErrorCode.cannotRemoveLastSignInMethod => errCannotRemoveLastSignInMethod,
       ErrorCode.deviceNotApproved => errDeviceNotApproved,
       ErrorCode.needsInternet => errNeedsInternet,
       ErrorCode.permissionDenied => errPermissionDenied,
@@ -151,6 +156,7 @@ extension AppTextMessages on AppText {
       ErrorCode.settingsBadTime => errSettingsBadTime(meal('meal')),
       ErrorCode.settingsWindowOrder =>
         errSettingsWindowOrder(meal('meal'), s('start'), s('end')),
+      ErrorCode.mealScheduleLocked => errMealScheduleLocked,
       ErrorCode.settingsBlank => errSettingsBlank,
       ErrorCode.mealNameBlank => errMealNameBlank,
       ErrorCode.mealNameTaken => errMealNameTaken(s('name')),
