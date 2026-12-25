@@ -2,6 +2,7 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
+import 'package:tiffin/core/time/meal_window.dart';
 import 'package:tiffin/core/errors.dart';
 import 'package:tiffin/core/meal_type.dart';
 import 'package:tiffin/data/backend.dart';
@@ -130,7 +131,7 @@ void main() {
       RecipeIngredient(ingredientId: milk.id, quantity: 0.1),
     ]));
     await b.addMenuEntry(MenuEntryDraft(
-      date: DateTime.now(),
+      date: toLocal(DateTime.now(), 'Asia/Kolkata'),
       meal: tea,
       category: 'Normal',
       headcount: 2,
