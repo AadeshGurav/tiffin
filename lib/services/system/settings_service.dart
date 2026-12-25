@@ -5,6 +5,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../../core/errors.dart';
 import '../../core/logging.dart';
+import '../../core/time/meal_window.dart';
 import '../../data/store.dart';
 import '../../domain/settings.dart';
 
@@ -12,7 +13,11 @@ import '../../domain/settings.dart';
 /// document — a canteen that has never saved settings — reads as the defaults,
 /// so there is no seeding step to forget.
 class SettingsService {
-  SettingsService(this._store);
+  SettingsService(this._store, {Future<DateTime?> Function()? serverTime})
+      : _serverTime = serverTime;
+
+  /// A time the server vouches for, so a slow phone clock can't reopen a day.
+  final Future<DateTime?> Function()? _serverTime;
 
   final Store _store;
   final _log = log('settings');
@@ -41,11 +46,15 @@ class SettingsService {
 
   DocumentRef get _ref => _store.doc(Col.meta, 'settings');
 
-  Future<SettingsSnapshot> read() async {
-    final stored = await _store.cachedDoc(_ref) ?? await _freshOrNull();
-    if (stored == null) return defaults;
-    return SettingsSnapshot.fromJson({...defaults.toJson(), ...stored});
-  }
+  SettingsSnapshot _decode(Json? stored) => stored == null
+      ? defaults
+      : SettingsSnapshot.fromJson({...defaults.toJson(), ...stored});
+
+  Future<SettingsSnapshot> read() async =>
+      _decode(await _store.cachedDoc(_ref) ?? await _freshOrNull());
+
+  Stream<SettingsSnapshot> watch() =>
+      _ref.snapshots().map((snapshot) => _decode(snapshot.data()));
 
   Future<Json?> _freshOrNull() async {
     try {
@@ -70,6 +79,43 @@ class SettingsService {
   }
 
   Future<String> readAppName() async => (await read()).appName;
+
+  /// A queued edit could reach scanners after service starts. Confirm online
+  /// and check the current canteen date again on every transaction attempt.
+  Future<void> setMealSchedule(DateTime date, MealSchedule schedule) async {
+    if (!_store.online) {
+      throw const ValidationException(ErrorCode.needsInternet);
+    }
+    final server = await _serverTime?.call();
+    final day = ymd(date);
+    final reset = schedule == MealSchedule.usualFor(date);
+    final saved = await _store.db.runTransaction((tx) async {
+      final stored = (await tx.get(_ref)).data();
+      final zone =
+          stored?['localTimezone'] as String? ?? defaults.localTimezone;
+      final phone = DateTime.now();
+      // The later of the two: a wrong clock can only lock more, never less.
+      final now = server != null && server.isAfter(phone) ? server : phone;
+      if (day.compareTo(ymd(toLocal(now, zone))) <= 0) return false;
+      if (stored == null) {
+        if (!reset) {
+          tx.set(_ref, {
+            'mealScheduleOverrides': {day: schedule.name}
+          });
+        }
+      } else {
+        tx.update(_ref, {
+          'mealScheduleOverrides.$day':
+              reset ? FieldValue.delete() : schedule.name,
+        });
+      }
+      return true;
+    });
+    if (!saved) {
+      throw const ValidationException(ErrorCode.mealScheduleLocked);
+    }
+    _log.info('meal_schedule day=$day schedule=${schedule.name}');
+  }
 
   /// Every IANA zone the bundled tz database knows — backs the Settings
   /// timezone dropdown so a value it accepts is the only value pickable.

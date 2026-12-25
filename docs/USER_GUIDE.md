@@ -214,6 +214,12 @@ row stays in the log, marked reversed.
 **The chain:** Menu calendar (what's cooked) + Recipes (what each dish needs)
 → Purchase schedule (what to buy).
 
+**Changing what one date serves.** On **Menu**, an admin taps a future date
+and picks Brunch, Breakfast and lunch, Lunch only or Breakfast only. Choosing
+the usual option removes the change. Today and past dates are locked, and saving
+needs internet. Scanning phones must sync before that day, or they follow the
+usual rule.
+
 ### 3.6 Expenses, refunds (admin)
 
 - **Expenses & revenue** — log expenses; the top strip shows revenue

@@ -153,6 +153,10 @@ final backendProvider = Provider<Backend>((ref) {
     ref.watch(storeProvider),
     ref.read(sharedPreferencesProvider),
     deviceRole: grant.online ? null : grant.role,
+    // A freshly issued sign-in token carries the server's clock.
+    serverTime: () async =>
+        (await ref.read(identityProvider).currentUser?.getIdTokenResult(true))
+            ?.issuedAtTime,
     scratch: ref.watch(_scratchDirProvider).requireValue,
   );
 });

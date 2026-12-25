@@ -82,6 +82,7 @@ enum ErrorCode {
   settingsBadTimezone,
   settingsBadTime,
   settingsWindowOrder,
+  mealScheduleLocked,
   settingsBlank,
   mealNameBlank,
   mealNameTaken,

@@ -8,6 +8,7 @@ import '../core/logging.dart';
 import '../core/meal_type.dart';
 import '../core/role.dart';
 import '../core/sentinels.dart';
+import '../core/time/meal_window.dart';
 import '../domain/inventory.dart';
 import '../domain/ledger.dart';
 import '../domain/member.dart';
@@ -52,12 +53,14 @@ class Backend {
   /// applies and there is no offline sign-in. [scratch] is where a legacy
   /// backup's SQLite file is unpacked.
   Backend(this.store, this._prefs,
-      {required this.deviceRole, required Directory scratch})
+      {required this.deviceRole,
+      required Directory scratch,
+      Future<DateTime?> Function()? serverTime})
       : qr = QrService(),
         billing = BillingService() {
     backups = BackupService(store,
         appVersion: AppConfig.appVersion, workingDirectory: scratch);
-    settings = SettingsService(store);
+    settings = SettingsService(store, serverTime: serverTime);
     auth = AuthService(store, _prefs, sessionTtl: const Duration(hours: 12));
     expenses = ExpenseService(store);
     notifications = NotificationService(store, settings);
@@ -166,9 +169,19 @@ class Backend {
   }
 
   Future<SettingsSnapshot> getSettings() => settings.read();
+  Stream<SettingsSnapshot> watchSettings() => settings.watch();
   Future<List<String>> timezones() async => settings.availableTimezones();
   Future<SettingsSnapshot> updateSettings(SettingsPatch patch) =>
       settings.update(patch);
+
+  Future<void> setMealSchedule(DateTime date, MealSchedule schedule) async {
+    _requireSession();
+    if (!_role.isAdmin) {
+      throw const ForbiddenException(ErrorCode.permissionDenied);
+    }
+    await settings.setMealSchedule(date, schedule);
+  }
+
   Future<bool> onlineAccountsEnabled() => settings.onlineAccountsEnabled();
   Future<void> setOnlineAccountsEnabled(bool on) =>
       settings.setOnlineAccountsEnabled(on);
