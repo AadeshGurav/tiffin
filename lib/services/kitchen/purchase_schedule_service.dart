@@ -1,10 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../core/errors.dart';
+import '../../core/time/meal_window.dart' show ymd;
 import '../../data/store.dart';
 import '../../domain/inventory.dart';
 import '../../domain/menu.dart';
-import '../scanning/scan_service.dart' show ymd;
 
 /// Derives a shopping list from the menu calendar (PRD §6.5.1).
 ///

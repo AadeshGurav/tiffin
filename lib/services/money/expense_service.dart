@@ -2,9 +2,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../core/errors.dart';
 import '../../core/logging.dart';
+import '../../core/time/meal_window.dart' show ymd;
 import '../../data/store.dart';
 import '../../domain/ops.dart';
-import '../scanning/scan_service.dart' show ymd;
 
 /// Expense logging + a revenue-vs-expense summary (PRD §6.6). Revenue is
 /// confirmed top-ups in range; refunds paid back and expenses come off it.

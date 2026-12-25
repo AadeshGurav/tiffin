@@ -42,6 +42,28 @@ void main() {
       expect(currentMealType(at(2026, 9, 5, 13, 0), windows),
           isNull); // would be lunch on a weekday
     });
+
+    test('a lunch Saturday uses lunch hours even where brunch overlaps', () {
+      MealType? served(int hour) =>
+          currentMealType(at(2026, 9, 5, hour, 0), windows,
+              schedule: MealSchedule.lunchOnly);
+      expect(served(8), isNull);
+      expect(served(10), isNull);
+      expect(served(12), MealType.lunch);
+      expect(served(13), MealType.lunch);
+      expect(served(15), isNull);
+    });
+
+    test('each choice limits service to the selected windows', () {
+      MealType? served(MealSchedule schedule, int hour) =>
+          currentMealType(at(2026, 9, 3, hour, 0), windows, schedule: schedule);
+      expect(served(MealSchedule.brunch, 10), MealType.brunch);
+      expect(served(MealSchedule.brunch, 13), isNull);
+      expect(served(MealSchedule.breakfastOnly, 8), MealType.breakfast);
+      expect(served(MealSchedule.breakfastOnly, 13), isNull);
+      expect(served(MealSchedule.breakfastAndLunch, 8), MealType.breakfast);
+      expect(served(MealSchedule.breakfastAndLunch, 13), MealType.lunch);
+    });
   });
 
   group('dayBounds', () {

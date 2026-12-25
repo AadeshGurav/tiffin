@@ -327,8 +327,3 @@ class ScanService {
     }
   }
 }
-
-/// `YYYY-MM-DD` of a local date — the day key scans, menu entries and
-/// purchase items share.
-String ymd(DateTime d) =>
-    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';

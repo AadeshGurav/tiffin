@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tiffin/core/errors.dart';
+import 'package:tiffin/core/time/meal_window.dart';
 import 'package:tiffin/data/backend.dart';
 import 'package:tiffin/domain/settings.dart';
 import 'package:tiffin/services/system/settings_service.dart';
@@ -24,6 +25,35 @@ void main() {
 
   Matcher code(ErrorCode c) =>
       throwsA(isA<ValidationException>().having((e) => e.code, 'code', c));
+
+  test('settings retain dated meal choices alongside the normal windows', () {
+    final stored = {
+      ...SettingsService.defaults.toJson(),
+      'mealScheduleOverrides': {'2026-09-05': 'lunchOnly'},
+    };
+    final snapshot = SettingsSnapshot.fromJson(stored);
+    expect(snapshot.toJson(), stored);
+    expect(
+        snapshot.scheduleFor(DateTime(2026, 9, 5, 23)), MealSchedule.lunchOnly);
+    expect(snapshot.scheduleFor(DateTime(2026, 9, 12)), MealSchedule.brunch);
+    expect(snapshot.scheduleFor(DateTime(2026, 9, 6)),
+        MealSchedule.breakfastAndLunch);
+  });
+
+  test('older settings and unrecognised entries preserve the usual days', () {
+    final stored = SettingsService.defaults.toJson()
+      ..remove('mealScheduleOverrides');
+    final saturday = DateTime(2026, 9, 5);
+    expect(SettingsSnapshot.fromJson(stored).scheduleFor(saturday),
+        MealSchedule.brunch);
+    stored['mealScheduleOverrides'] = {
+      '2026-09-05': 'unknown',
+      '2026-09-06': 'breakfastOnly',
+    };
+    final s = SettingsSnapshot.fromJson(stored);
+    expect(s.scheduleFor(saturday), MealSchedule.brunch);
+    expect(s.scheduleFor(DateTime(2026, 9, 6)), MealSchedule.breakfastOnly);
+  });
 
   test('a canteen that never saved the catalogue reads none', () async {
     expect((await b.getSettings()).anytimeMeals, isEmpty);

@@ -10,7 +10,6 @@ import '../../domain/inventory.dart';
 import '../../domain/menu.dart';
 import '../../domain/ops.dart';
 import '../../domain/settings.dart';
-import '../scanning/scan_service.dart' show ymd;
 import 'settings_service.dart';
 
 /// Persistent in-app reminders (PRD §6.5.2). No scheduled job: [generateDue]
